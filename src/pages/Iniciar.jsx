@@ -1,10 +1,9 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, ChevronRight } from 'lucide-react'
 import { supabase } from '../supabase'
 import { abrirSessao, chk, useDados } from '../lib/dados'
 import { DIAS, conflitam, diaSemana, difDias, fmtData, somaDias } from '../lib/logica'
-import { Modal, useToast } from '../ui'
+import { Modal } from '../ui'
 
 // Começa qualquer treino hoje. Se ele estava marcado para outro dia, vira uma remarcação.
 export async function treinarHoje({ d, treino }) {
@@ -31,31 +30,21 @@ export function avisoRecuperacao(d, treino) {
 export default function Iniciar({ onFechar }) {
   const d = useDados()
   const nav = useNavigate()
-  const toast = useToast()
-  const [abrindo, setAbrindo] = useState(null)
   const proximas = d.agendaDe(d.hoje, somaDias(d.hoje, 7)).flatMap((x) => x.itens)
-  const escolher = async (t) => {
-    setAbrindo(t.id)
-    try {
-      const s = await treinarHoje({ d, treino: t })
-      await d.recarregar()
-      onFechar()
-      nav(`/sessao/${s.id}`)
-    } catch (e) {
-      toast(e.message)
-      setAbrindo(null)
-    }
+  const escolher = (t) => {
+    onFechar()
+    nav(`/treino/${t.id}?data=${d.hoje}`)
   }
   return (
     <Modal titulo="Iniciar treino" onFechar={onFechar}>
-      <p className="muted">Escolha a ficha. Se ela estava marcada para outro dia, o app remarca para hoje.</p>
+      <p className="muted">Escolha a ficha para ver os exercícios. O treino só começa quando você tocar em Iniciar.</p>
       <div className="lista">
         {d.treinos.map((t) => {
           const prox = proximas.find((i) => i.treino.id === t.id && (i.status === 'planejada' || i.status === 'em_andamento'))
           const aviso = avisoRecuperacao(d, t)
           const ex = d.exPorId[t.itens[0]?.exercicio_id]
           return (
-            <button key={t.id} className="item" onClick={() => escolher(t)} disabled={!!abrindo}>
+            <button key={t.id} className="item" onClick={() => escolher(t)}>
               {ex?.midia?.[0] ? <img className="thumb" src={ex.midia[0]} alt="" /> : <div className="thumb" />}
               <div className="txt">
                 <b>Treino {t.letra} · {t.nome}</b>
@@ -68,7 +57,7 @@ export default function Iniciar({ onFechar }) {
                   </span>
                 )}
               </div>
-              {abrindo === t.id ? <span className="muted pequeno">Abrindo…</span> : <ChevronRight size={18} color="var(--texto-3)" />}
+              <ChevronRight size={18} color="var(--texto-3)" />
             </button>
           )
         })}

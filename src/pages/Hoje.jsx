@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, CalendarDays, Clock, Droplet, Dumbbell, Flame, Layers, ListChecks, TrendingDown, TrendingUp, UserRound, Minus } from 'lucide-react'
+import { ArrowRight, Play, CalendarDays, Clock, Droplet, Dumbbell, Flame, Layers, ListChecks, TrendingDown, TrendingUp, UserRound, Minus } from 'lucide-react'
 import { supabase } from '../supabase'
 import { abrirSessao, chk, responderSugestao, useDados } from '../lib/dados'
 import { DIAS, DIAS_CURTOS, avisoPeso, diaSemana, fmtData, inicioSemana, proporAdiantar, somaDias } from '../lib/logica'
@@ -43,7 +43,7 @@ export function CardPlano({ item, onIniciar, abrindo, d }) {
   const grupos = item.treino.grupos.map((g) => NOME_GRUPO[g] || g)
   const [rot] = ROTULO[item.status] || ROTULO.planejada
   return (
-    <div className="plano">
+    <div className="plano" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={onIniciar} onKeyDown={(e) => e.key === 'Enter' && onIniciar()}>
       {ex?.midia?.[0] ? <img src={ex.midia[0]} alt="" /> : <div />}
       <div className="info">
         <div style={{ display: 'grid', gap: 6 }}>
@@ -57,9 +57,9 @@ export function CardPlano({ item, onIniciar, abrindo, d }) {
         </div>
       </div>
       {item.status !== 'falta' && item.status !== 'remarcado' && (
-        <button className="btn redondo ir" aria-label={item.status === 'concluida' ? 'Ver treino' : 'Começar treino'} onClick={onIniciar} disabled={abrindo}>
+        <span className="btn redondo ir" aria-hidden="true">
           <ArrowRight size={20} />
-        </button>
+        </span>
       )}
     </div>
   )
@@ -71,15 +71,9 @@ export function ItemTreino({ item, falta }) {
   const d = useDados()
   const [abrindo, setAbrindo] = useState(false)
   const [rot, cor] = ROTULO[item.status] || ROTULO.planejada
-  const iniciar = async () => {
-    setAbrindo(true)
-    try {
-      const s = await abrirSessao({ treino: item.treino, data: item.data, sessaoExistente: item.sessao })
-      nav(`/sessao/${s.id}`)
-    } catch (e) {
-      toast(e.message)
-      setAbrindo(false)
-    }
+  const iniciar = () => {
+    if (item.sessao && (item.status === 'em_andamento' || item.status === 'concluida')) return nav(`/sessao/${item.sessao.id}`)
+    nav(`/treino/${item.treino.id}?data=${item.data}`)
   }
   const ex = d.exPorId[item.treino.itens[0]?.exercicio_id]
   return (
@@ -99,7 +93,7 @@ export function ItemTreino({ item, falta }) {
       {item.status !== 'falta' && item.status !== 'remarcado' && (
         <div className="linha">
           <button className="btn peq" style={{ flex: 1 }} onClick={iniciar} disabled={abrindo}>
-            {item.status === 'concluida' ? 'Ver treino' : item.status === 'em_andamento' ? 'Continuar' : item.status === 'pendente' ? 'Registrar que fiz' : 'Começar'}
+            {item.status === 'concluida' ? 'Ver treino' : item.status === 'em_andamento' ? 'Continuar' : item.status === 'pendente' ? 'Registrar que fiz' : 'Ver treino'}
           </button>
           {item.status !== 'concluida' && falta && (
             <button className="btn contorno peq" onClick={() => falta.registrar(item)}>Faltei</button>
@@ -197,27 +191,11 @@ export default function Hoje({ onIniciar }) {
   const adiantar = !principal ? proporAdiantar({ agenda: d.agendaDe(somaDias(hoje, -2), somaDias(hoje, 7)), hoje }) : null
   const aviso = avisoPeso(medidas, d.perfil?.altura_cm)
 
-  const iniciar = async (item) => {
-    setAbrindo(true)
-    try {
-      const s = await abrirSessao({ treino: item.treino, data: item.data, sessaoExistente: item.sessao })
-      nav(`/sessao/${s.id}`)
-    } catch (e) {
-      toast(e.message)
-      setAbrindo(false)
-    }
+  const iniciar = (item) => {
+    if (item.sessao && (item.status === 'em_andamento' || item.status === 'concluida')) return nav(`/sessao/${item.sessao.id}`)
+    nav(`/treino/${item.treino.id}?data=${item.data}`)
   }
-  const fazerAdiantado = async () => {
-    setAbrindo(true)
-    try {
-      const s = await treinarHoje({ d, treino: adiantar.treino })
-      await d.recarregar()
-      nav(`/sessao/${s.id}`)
-    } catch (e) {
-      toast(e.message)
-      setAbrindo(false)
-    }
-  }
+  const fazerAdiantado = () => nav(`/treino/${adiantar.treino.id}?data=${hoje}`)
 
   return (
     <>
@@ -272,8 +250,8 @@ export default function Hoje({ onIniciar }) {
             <b>Hoje é dia de descanso</b>
             <p className="muted">Descansar faz parte do ganho de massa muscular. Se quiser treinar mesmo assim:</p>
             {adiantar ? (
-              <button className="btn" onClick={fazerAdiantado} disabled={abrindo}>
-                Fazer o treino {adiantar.treino.letra} hoje <ArrowRight size={18} />
+              <button className="btn" onClick={fazerAdiantado}>
+                Ver o treino {adiantar.treino.letra} ({adiantar.treino.nome}) para fazer hoje <ArrowRight size={18} />
               </button>
             ) : (
               <p className="pequeno muted">Nenhum treino desta semana pode ser feito hoje sem quebrar as 48 h de recuperação.</p>

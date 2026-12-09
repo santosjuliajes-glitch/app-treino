@@ -14,6 +14,7 @@ import Habitos from './pages/Habitos'
 import Resultados from './pages/Resultados'
 import Perfil from './pages/Perfil'
 import Iniciar from './pages/Iniciar'
+import Previa from './pages/Previa'
 
 function Conteudo() {
   const d = useDados()
@@ -33,6 +34,7 @@ function Conteudo() {
     <>
       <Routes>
         <Route path="/" element={<Hoje onIniciar={() => setIniciar(true)} />} />
+        <Route path="/treino/:treinoId" element={<Previa />} />
         <Route path="/sessao/:id" element={<Sessao />} />
         <Route path="/exercicio/:exId" element={<Exercicio />} />
         <Route path="/treinos" element={<Treinos />} />
