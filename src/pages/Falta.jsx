@@ -37,7 +37,7 @@ export function useFalta() {
       </p>
       {modal.proposta ? (
         <>
-          <div className="card suave">
+          <div className="card salvia">
             <b>Sugestão: fazer o treino {modal.item.treino.letra} na {DIAS[diaSemana(modal.proposta)].toLowerCase()} ({fmtData(modal.proposta)})</b>
             <p className="muted pequeno">Escolhi um dia livre com pelo menos 48 h de distância dos treinos que usam os mesmos músculos.</p>
           </div>
@@ -46,7 +46,7 @@ export function useFalta() {
         </>
       ) : (
         <>
-          <div className="card suave">
+          <div className="card salvia">
             <p>
               Não há um dia livre nesta semana que respeite 48 h de recuperação para esses músculos. Siga a semana normalmente — não precisa compensar o volume no próximo treino.
             </p>

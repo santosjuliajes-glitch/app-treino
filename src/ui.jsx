@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { BarChart3, CalendarDays, ChevronLeft, House, Plus, SkipForward, TrendingUp, X } from 'lucide-react'
 import { supabase } from './supabase'
 import { urlAssinada } from './lib/dados'
 
@@ -10,7 +11,7 @@ export function Topo({ titulo, sub, voltar, direita }) {
       <div className="linha" style={{ minWidth: 0 }}>
         {voltar && (
           <button className="voltar" aria-label="Voltar" onClick={() => (typeof voltar === 'string' ? nav(voltar) : nav(-1))}>
-            ‹
+            <ChevronLeft size={22} />
           </button>
         )}
         <div style={{ minWidth: 0 }}>
@@ -30,7 +31,7 @@ export function Modal({ titulo, onFechar, children }) {
         <div className="linha entre">
           <h2>{titulo}</h2>
           <button className="voltar" aria-label="Fechar" onClick={onFechar}>
-            ✕
+            <X size={20} />
           </button>
         </div>
         {children}
@@ -84,36 +85,45 @@ export function Miniatura({ exercicio }) {
   return exercicio?.midia?.[0] ? <img className="thumb" src={exercicio.midia[0]} alt="" loading="lazy" /> : <div className="thumb" />
 }
 
-// Gráfico de linha simples em SVG
-export function Grafico({ pontos, unidade = '', altura = 160 }) {
+// Gráfico de linha com área, em SVG
+export function Grafico({ pontos, unidade = '', altura = 170, cor = '#e8743b' }) {
   if (!pontos?.length) return <p className="vazio">Sem registros ainda.</p>
-  const W = 340, H = altura, p = 28
+  const W = 340, H = altura, px = 30, py = 26
   const ys = pontos.map((x) => x.y)
   let min = Math.min(...ys), max = Math.max(...ys)
   if (min === max) { min -= 1; max += 1 }
-  const sx = (i) => (pontos.length === 1 ? W / 2 : p + (i * (W - 2 * p)) / (pontos.length - 1))
-  const sy = (v) => H - p - ((v - min) / (max - min)) * (H - 2 * p)
+  const sx = (i) => (pontos.length === 1 ? W / 2 : px + (i * (W - 2 * px)) / (pontos.length - 1))
+  const sy = (v) => H - py - ((v - min) / (max - min)) * (H - 2 * py)
   const d = pontos.map((pt, i) => `${i ? 'L' : 'M'}${sx(i)},${sy(pt.y)}`).join(' ')
+  const area = `${d} L${sx(pontos.length - 1)},${H - py} L${sx(0)},${H - py} Z`
+  const id = 'g' + cor.replace('#', '')
+  const ult = pontos.length - 1
   return (
     <div className="grafico">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="gráfico">
-        <line x1={p} x2={W - p} y1={H - p} y2={H - p} stroke="#e6e3e8" />
-        <path d={d} fill="none" stroke="#e8789a" strokeWidth="2.5" strokeLinejoin="round" />
+        <defs>
+          <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor={cor} stopOpacity="0.22" />
+            <stop offset="1" stopColor={cor} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 0.5, 1].map((f) => (
+          <line key={f} x1={px} x2={W - px} y1={py + f * (H - 2 * py)} y2={py + f * (H - 2 * py)} stroke="#e2ded5" strokeDasharray={f === 1 ? '0' : '3 4'} />
+        ))}
+        {pontos.length > 1 && <path d={area} fill={`url(#${id})`} />}
+        <path d={d} fill="none" stroke={cor} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         {pontos.map((pt, i) => (
           <g key={i}>
-            <circle cx={sx(i)} cy={sy(pt.y)} r="4" fill="#fff" stroke="#e8789a" strokeWidth="2" />
-            {(i === 0 || i === pontos.length - 1 || pontos.length <= 6) && (
-              <>
-                <text x={sx(i)} y={sy(pt.y) - 9} textAnchor="middle" fontSize="10" fill="#2f2a31" fontWeight="600">
-                  {pt.y}{unidade}
-                </text>
-                <text x={sx(i)} y={H - 10} textAnchor="middle" fontSize="9" fill="#6f6873">
-                  {pt.x}
-                </text>
-              </>
+            <circle cx={sx(i)} cy={sy(pt.y)} r={i === ult ? 5 : 3.5} fill="#fff" stroke={cor} strokeWidth="2" />
+            {(i === 0 || i === ult || pontos.length <= 6) && (
+              <text x={sx(i)} y={H - 8} textAnchor="middle" fontSize="9.5" fill="#737870">{pt.x}</text>
             )}
           </g>
         ))}
+        <g transform={`translate(${Math.min(Math.max(sx(ult), 40), W - 40)},${Math.max(sy(pontos[ult].y) - 22, 4)})`}>
+          <rect x="-30" y="0" width="60" height="18" rx="9" fill="#1f2420" />
+          <text x="0" y="12.5" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">{pontos[ult].y}{unidade}</text>
+        </g>
       </svg>
     </div>
   )
@@ -166,16 +176,16 @@ export function TimerProvider({ children }) {
     <TimerCtx.Provider value={{ iniciar, parar, ajustar, restante, ativo: !!fim, total }}>
       {children}
       {fim && (
-        <div className="timer" role="timer">
-          <div style={{ flex: 1 }}>
-            <div className="pequeno" style={{ opacity: 0.7 }}>{restante === 0 ? 'Descanso terminou!' : 'Descanso'}</div>
-            <div className="tempo">
-              {Math.floor(restante / 60)}:{String(restante % 60).padStart(2, '0')}
-            </div>
+        <div className="timer descanso" role="timer">
+          <div style={{ display: 'grid' }}>
+            <span className="pequeno" style={{ opacity: 0.85 }}>{restante === 0 ? 'Descanso terminou' : 'Descanso'}</span>
+            <span className="tempo">{Math.floor(restante / 60)}:{String(restante % 60).padStart(2, '0')}</span>
           </div>
-          <button onClick={() => ajustar(-15)}>−15</button>
-          <button onClick={() => ajustar(15)}>+15</button>
-          <button onClick={parar}>{restante === 0 ? 'OK' : 'Pular'}</button>
+          <div className="linha" style={{ gap: 6 }}>
+            <button onClick={() => ajustar(-15)} aria-label="Menos 15 segundos">−15</button>
+            <button onClick={() => ajustar(15)} aria-label="Mais 15 segundos">+15</button>
+            <button onClick={parar} aria-label={restante === 0 ? 'Fechar' : 'Pular descanso'}>{restante === 0 ? <X size={18} /> : <SkipForward size={18} />}</button>
+          </div>
         </div>
       )}
     </TimerCtx.Provider>
@@ -200,30 +210,33 @@ export function ToastProvider({ children }) {
 }
 
 // ---------- navegação inferior ----------
-const I = {
-  hoje: <path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z" />,
-  treino: <path d="M4 9h2V7h2v10H6v-2H4zM16 7h2v2h2v6h-2v2h-2zM8 11h8v2H8z" />,
-  evolucao: <path d="M3 18l6-6 4 4 7-8v4h2V4h-8v2h4l-5 6-4-4-8 8z" />,
-  habitos: <path d="M12 2s6 7 6 12a6 6 0 01-12 0c0-5 6-12 6-12z" />,
-  resultados: <path d="M5 20V10h3v10zm5.5 0V4h3v16zM16 20v-7h3v7z" />,
-}
-export function Nav() {
+export function Nav({ onMais }) {
   const itens = [
-    ['/', 'Hoje', I.hoje],
-    ['/treinos', 'Treinos', I.treino],
-    ['/evolucao', 'Evolução', I.evolucao],
-    ['/habitos', 'Hábitos', I.habitos],
-    ['/resultados', 'Resultados', I.resultados],
+    ['/', 'Início', House],
+    ['/treinos', 'Treinos', CalendarDays],
+    null,
+    ['/evolucao', 'Evolução', TrendingUp],
+    ['/resultados', 'Resultados', BarChart3],
   ]
   return (
     <nav className="nav">
       <div>
-        {itens.map(([to, nome, ic]) => (
-          <NavLink key={to} to={to} end={to === '/'}>
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{ic}</svg>
-            {nome}
-          </NavLink>
-        ))}
+        {itens.map((it) => {
+          if (it) {
+            const [to, nome, Icone] = it
+            return (
+              <NavLink key={to} to={to} end={to === '/'}>
+                <Icone strokeWidth={2} />
+                {nome}
+              </NavLink>
+            )
+          }
+          return (
+            <button key="mais" className="mais" aria-label="Iniciar treino" onClick={onMais}>
+              <Plus strokeWidth={2.5} />
+            </button>
+          )
+        })}
       </div>
     </nav>
   )

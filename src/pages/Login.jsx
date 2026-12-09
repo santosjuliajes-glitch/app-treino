@@ -36,7 +36,7 @@ export default function Login() {
   return (
     <div className="conteudo" style={{ paddingTop: 48 }}>
       <div style={{ textAlign: 'center', display: 'grid', gap: 8, justifyItems: 'center' }}>
-        <img src="/icone.svg" width="72" height="72" alt="" />
+        <img src="/icone.svg" width="64" height="64" alt="" style={{ borderRadius: 18 }} />
         <h1>Meu Treino 90</h1>
         <p className="muted">Seu programa de 90 dias de hipertrofia e recomposição corporal</p>
       </div>
@@ -51,7 +51,7 @@ export default function Login() {
             <input id="senha" type="password" minLength={6} autoComplete={modo === 'criar' ? 'new-password' : 'current-password'} required value={senha} onChange={(e) => setSenha(e.target.value)} />
           </div>
         )}
-        {msg && <p style={{ color: msg.ok ? 'var(--verde)' : 'var(--vermelho)' }}>{msg.t}</p>}
+        {msg && <p style={{ color: msg.ok ? 'var(--ok)' : 'var(--erro)' }}>{msg.t}</p>}
         <button className="btn bloco" disabled={enviando}>
           {enviando ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : modo === 'criar' ? 'Criar minha conta' : 'Enviar link'}
         </button>

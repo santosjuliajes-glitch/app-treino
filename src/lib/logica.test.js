@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { statusPrograma, seriesEfetivas, sugerirCarga, gerarAgenda, proporRemarcacao, somaDias, resumoPeriodo, avisoPeso, inicioSemana } from './logica.js'
+import { statusPrograma, seriesEfetivas, sugerirCarga, gerarAgenda, proporRemarcacao, proporAdiantar, primeiraSemana, somaDias, resumoPeriodo, avisoPeso, inicioSemana } from './logica.js'
 
 const s = (carga, reps, extra = {}) => ({ carga, reps, rpe: 7, execucao: 'boa', dor: false, ...extra })
 
@@ -41,10 +41,10 @@ test('falha em 2 sessões reduz', () => {
 })
 
 const treinos = [
-  { id: 'A', letra: 'A', dia_semana: 1, grupos: ['quadriceps', 'gluteos', 'panturrilha'] },
-  { id: 'B', letra: 'B', dia_semana: 2, grupos: ['costas', 'biceps', 'abdomen'] },
-  { id: 'C', letra: 'C', dia_semana: 4, grupos: ['gluteos', 'posterior', 'panturrilha'] },
-  { id: 'D', letra: 'D', dia_semana: 5, grupos: ['peito', 'ombros', 'triceps', 'abdomen'] },
+  { id: 'A', letra: 'A', ordem: 1, dia_semana: 1, grupos: ['quadriceps', 'gluteos', 'panturrilha'] },
+  { id: 'B', letra: 'B', ordem: 2, dia_semana: 2, grupos: ['costas', 'biceps', 'abdomen'] },
+  { id: 'C', letra: 'C', ordem: 3, dia_semana: 4, grupos: ['gluteos', 'posterior', 'panturrilha'] },
+  { id: 'D', letra: 'D', ordem: 4, dia_semana: 5, grupos: ['peito', 'ombros', 'triceps', 'abdomen'] },
 ]
 
 test('falta na segunda (A) vai para quarta (48h de C na quinta? não) -> sábado', () => {
@@ -62,16 +62,32 @@ test('falta na terça (B) vai para quarta', () => {
 test('agenda marca remarcada', () => {
   const sessoes = [{ treino_id: 'A', data: '2026-12-12', status: 'planejada', remarcada_de: '2026-12-07' }]
   const ag = gerarAgenda({ treinos, sessoes, de: '2026-12-07', ate: '2026-12-13', inicio: '2026-12-07', fim: '2027-03-06', hoje: '2026-12-09' })
-  assert.equal(ag[0].itens[0].status, 'falta')
+  assert.equal(ag[0].itens[0].status, 'remarcado')
   assert.equal(ag[0].itens[0].remarcadaPara, '2026-12-12')
   assert.equal(ag[5].itens[0].remarcadaDe, '2026-12-07')
   const r = resumoPeriodo({ agenda: ag, series: [], habitos: [], de: '2026-12-07', ate: '2026-12-13' })
   assert.equal(r.planejados, 4)
-  assert.equal(r.faltas, 1)
+  assert.equal(r.faltas, 0)
 })
 
 test('aviso de peso', () => {
   assert.equal(avisoPeso([{ data: '2026-12-01', peso: 64 }], 180), null)
   assert.ok(avisoPeso([{ data: '2026-12-01', peso: 64 }, { data: '2026-12-15', peso: 62 }], 180))
   assert.ok(avisoPeso([{ data: '2026-12-01', peso: 59 }], 180))
+})
+
+test('programa que começa na quarta: A qua, B qui, C sex, D sáb', () => {
+  const ps = primeiraSemana(treinos, '2026-12-09')
+  assert.deepEqual(ps.datas, { A: '2026-12-09', B: '2026-12-10', C: '2026-12-11', D: '2026-12-12' })
+  const ag = gerarAgenda({ treinos, sessoes: [], de: '2026-12-09', ate: '2026-12-15', inicio: '2026-12-09', fim: '2027-03-08', hoje: '2026-12-09' })
+  assert.equal(ag[0].itens[0].treino.letra, 'A')
+  assert.equal(ag[5].itens[0].treino.letra, 'A') // segunda 14: volta ao normal
+  assert.equal(ag[6].itens[0].treino.letra, 'B')
+})
+
+test('adiantar treino em dia de descanso respeita 48 h', () => {
+  // quarta normal (sem treino): C é quinta -> fazer C na quarta fica a 2 dias de A (segunda) — ok
+  const ag = gerarAgenda({ treinos, sessoes: [{ treino_id: 'A', data: '2026-12-14', status: 'concluida' }, { treino_id: 'B', data: '2026-12-15', status: 'concluida' }], de: '2026-12-14', ate: '2026-12-20', inicio: '2026-12-09', fim: '2027-03-08', hoje: '2026-12-16' })
+  const c = proporAdiantar({ agenda: ag, hoje: '2026-12-16' })
+  assert.equal(c.treino.letra, 'C')
 })

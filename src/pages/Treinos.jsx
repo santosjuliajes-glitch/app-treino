@@ -6,6 +6,7 @@ import { DIAS, DIAS_CURTOS, deIso, diaSemana, fmtData, isoLocal } from '../lib/l
 import { Modal, Topo, useToast } from '../ui'
 import { ItemTreino } from './Hoje'
 import { useFalta } from './Falta'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 const PERNAS = ['quadriceps', 'gluteos', 'posterior']
 
@@ -58,26 +59,28 @@ export default function Treinos() {
       <div className="conteudo">
         <div className="card">
           <div className="linha entre">
-            <button className="voltar" aria-label="Mês anterior" onClick={() => mudaMes(-1)}>‹</button>
+            <button className="voltar" aria-label="Mês anterior" onClick={() => mudaMes(-1)}>
+<ChevronLeft size={20} /></button>
             <h2 >{(() => { const t = deIso(primeiro).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1) })()}</h2>
-            <button className="voltar" aria-label="Próximo mês" onClick={() => mudaMes(1)}>›</button>
+            <button className="voltar" aria-label="Próximo mês" onClick={() => mudaMes(1)}>
+<ChevronRight size={20} /></button>
           </div>
           <div className="cal">
             {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x, i) => <div key={i} className="cab">{x}</div>)}
             {Array.from({ length: offset }, (_, i) => <div key={'f' + i} />)}
             {agenda.map((dia) => {
               const it = dia.itens
-              const st = it.find((i) => i.status === 'concluida') ? 'concluida' : it.find((i) => i.status === 'falta') ? 'falta' : it.find((i) => i.status === 'pendente') ? 'pendente' : it.length ? 'planejada' : ''
+              const st = it.find((i) => i.status === 'concluida') ? 'concluida' : it.find((i) => i.status === 'falta') ? 'falta' : it.find((i) => i.status === 'pendente') ? 'pendente' : it.find((i) => i.status === 'planejada' || i.status === 'em_andamento') ? 'planejada' : it.length ? 'remarcado' : ''
               return (
                 <button key={dia.data} className={`d ${st} ${dia.data === d.hoje ? 'hoje' : ''}`} onClick={() => it.length && setDiaAberto(dia.data)} aria-label={`${fmtData(dia.data)} ${it.map((i) => 'treino ' + i.treino.letra).join(', ')}`}>
                   {Number(dia.data.slice(8))}
-                  {it.length > 0 && <span className="p">{it.map((i) => i.treino.letra).join('')}</span>}
+                  {it.length > 0 && <span className="p">{it.filter((i) => i.status !== 'remarcado').map((i) => i.treino.letra).join('')}</span>}
                 </button>
               )
             })}
           </div>
           <div className="linha wrap pequeno">
-            <span className="chip verde">Feito</span><span className="chip vermelho">Falta</span><span className="chip rosa">Planejado</span><span className="chip amarelo">Sem registro</span>
+            <span className="chip ok">Feito</span><span className="chip erro">Falta</span><span className="chip">Planejado</span><span className="chip aviso">Sem registro</span>
           </div>
         </div>
 
@@ -90,7 +93,7 @@ export default function Treinos() {
                 <h3>Treino {t.letra}</h3>
                 <div className="muted pequeno">{t.nome} · {t.itens.length} exercícios</div>
               </div>
-              <Link className="btn sec peq" to={`/ficha/${t.id}`}>Editar</Link>
+              <Link className="btn cinza peq" to={`/ficha/${t.id}`}>Editar ficha</Link>
             </div>
             <div className="campo">
               <label htmlFor={'dia' + t.id}>Dia da semana</label>

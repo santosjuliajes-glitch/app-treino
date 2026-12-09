@@ -4,6 +4,7 @@ import { supabase } from '../supabase'
 import { chk, useDados } from '../lib/dados'
 import { Miniatura, Modal, Topo, useToast } from '../ui'
 import { prescricao } from './Sessao'
+import { ArrowDown, ArrowUp, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 
 function Seletor({ titulo, onEscolher, onFechar, excluir = [] }) {
   const d = useDados()
@@ -16,10 +17,10 @@ function Seletor({ titulo, onEscolher, onFechar, excluir = [] }) {
   return (
     <Modal titulo={titulo} onFechar={onFechar}>
       <input placeholder="Buscar por nome ou músculo" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
-      <button className="btn sec" onClick={() => setCriando(true)}>+ Criar exercício novo</button>
+      <button className="btn sec" onClick={() => setCriando(true)}><Plus size={16} /> Criar exercício novo</button>
       <div className="lista">
         {lista.map((e) => (
-          <button key={e.id} className="item" style={{ border: 0, textAlign: 'left', cursor: 'pointer' }} onClick={() => onEscolher(e)}>
+          <button key={e.id} className="item" onClick={() => onEscolher(e)}>
             <Miniatura exercicio={e} />
             <div className="txt"><b>{e.nome}</b><span className="muted pequeno">{e.grupos.join(' · ')}</span></div>
           </button>
@@ -185,17 +186,20 @@ export default function Ficha() {
                   </div>
                 </Link>
                 <div className="linha wrap">
-                  <button className="btn cinza peq" onClick={() => setEditando(item)}>Editar</button>
-                  <button className="btn cinza peq" onClick={() => setSeletor({ modo: 'troca', item })}>Substituir</button>
-                  <button className="btn cinza peq icone" aria-label="Subir" onClick={() => mover(idx, -1)} disabled={idx === 0}>↑</button>
-                  <button className="btn cinza peq icone" aria-label="Descer" onClick={() => mover(idx, 1)} disabled={idx === treino.itens.length - 1}>↓</button>
-                  <button className="btn perigo peq icone" aria-label="Excluir" onClick={() => excluir(item)}>🗑</button>
+                  <button className="btn cinza peq" onClick={() => setEditando(item)}><Pencil size={15} /> Editar</button>
+                  <button className="btn cinza peq" onClick={() => setSeletor({ modo: 'troca', item })}><Repeat size={15} /> Trocar</button>
+                  <button className="btn cinza peq icone" aria-label="Subir" onClick={() => mover(idx, -1)} disabled={idx === 0}>
+<ArrowUp size={16} /></button>
+                  <button className="btn cinza peq icone" aria-label="Descer" onClick={() => mover(idx, 1)} disabled={idx === treino.itens.length - 1}>
+<ArrowDown size={16} /></button>
+                  <button className="btn perigo peq icone" aria-label="Excluir" onClick={() => excluir(item)}>
+<Trash2 size={16} /></button>
                 </div>
               </div>
             )
           })}
         </div>
-        <button className="btn bloco" onClick={() => setSeletor({ modo: 'add' })}>+ Adicionar exercício</button>
+        <button className="btn bloco" onClick={() => setSeletor({ modo: 'add' })}><Plus size={18} /> Adicionar exercício</button>
         {etapaId === 'adaptacao' && <p className="muted pequeno">Nas semanas 1 e 2 o app mostra no máximo 2 séries por exercício durante o treino; a ficha guarda o número completo.</p>}
       </div>
       {seletor && <Seletor titulo={seletor.modo === 'add' ? 'Adicionar exercício' : 'Substituir por'} onEscolher={escolher} onFechar={() => setSeletor(null)} excluir={seletor.item ? [seletor.item.exercicio_id] : []} />}

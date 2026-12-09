@@ -123,53 +123,86 @@ export function sugerirCarga({ sessoes, alvoReps, nSeries, iniciante = true, eta
 }
 
 // ---------- agenda e faltas ----------
-// treinos: [{id, letra, dia_semana, grupos}] ; sessoes: [{id, treino_id, data, status, remarcada_de}]
+const PERNAS = ['quadriceps', 'gluteos', 'posterior']
+const ehPerna = (g) => g.some((x) => PERNAS.includes(x))
+export function conflitam(gA, gB, dist) {
+  if (dist >= 2) return false
+  return gA.some((g) => gB.includes(g)) || (ehPerna(gA) && ehPerna(gB))
+}
+
+// Primeira semana: se o programa começa no meio da semana, os treinos seguem a ordem A→D
+// a partir do dia de início (um por dia, >= 48 h entre treinos dos mesmos músculos).
+export function primeiraSemana(treinos, inicio) {
+  const fimSemana = somaDias(inicioSemana(inicio), 6)
+  if (diaSemana(inicio) === 1) return { ate: null, datas: {} }
+  const datas = {}
+  const usados = []
+  let d = inicio
+  for (const t of [...treinos].sort((a, b) => a.ordem - b.ordem)) {
+    while (d <= fimSemana && usados.some((u) => conflitam(u.grupos, t.grupos, Math.abs(difDias(u.data, d))))) d = somaDias(d, 1)
+    if (d > fimSemana) break
+    datas[t.id] = d
+    usados.push({ data: d, grupos: t.grupos })
+    d = somaDias(d, 1)
+  }
+  return { ate: fimSemana, datas }
+}
+
+// treinos: [{id, letra, dia_semana, grupos, ordem}] ; sessoes: [{id, treino_id, data, status, remarcada_de}]
 export function gerarAgenda({ treinos, sessoes, de, ate, inicio, fim, hoje = isoLocal() }) {
+  const ps = primeiraSemana(treinos, inicio)
   const dias = []
   for (let d = de; d <= ate; d = somaDias(d, 1)) {
     const itens = []
     if (d >= inicio && d <= fim) {
       for (const t of treinos) {
-        if (t.dia_semana !== diaSemana(d)) continue
+        const noDia = ps.ate && d <= ps.ate ? ps.datas[t.id] === d : t.dia_semana === diaSemana(d)
+        if (!noDia) continue
         const s = sessoes.find((x) => x.treino_id === t.id && x.data === d && !x.remarcada_de)
         const movida = sessoes.find((x) => x.treino_id === t.id && x.remarcada_de === d)
         let status = s?.status || (d < hoje ? 'pendente' : 'planejada')
-        if (movida && status !== 'concluida') status = 'falta'
+        if (movida && status !== 'concluida') status = s?.status === 'falta' ? 'falta' : 'remarcado'
         itens.push({ treino: t, data: d, status, sessao: s, remarcadaPara: movida?.data })
       }
     }
     for (const s of sessoes) {
-      if (s.data === d && s.remarcada_de) {
-        const t = treinos.find((x) => x.id === s.treino_id)
-        if (t) itens.push({ treino: t, data: d, status: s.status, sessao: s, remarcadaDe: s.remarcada_de })
-      }
+      if (s.data !== d) continue
+      const t = treinos.find((x) => x.id === s.treino_id)
+      if (!t) continue
+      if (s.remarcada_de) itens.push({ treino: t, data: d, status: s.status, sessao: s, remarcadaDe: s.remarcada_de })
+      else if (!itens.some((i) => i.treino.id === t.id)) itens.push({ treino: t, data: d, status: s.status, sessao: s, extra: true })
     }
     dias.push({ data: d, itens })
   }
   return dias
 }
 
-const PERNAS = ['quadriceps', 'gluteos', 'posterior']
+const ATIVO = (i) => i.status !== 'falta' && i.status !== 'remarcado'
 
-// Procura nova data para um treino faltado: mesma semana ou até 6 dias depois,
-// sem outro treino no dia e com >= 48 h (2 dias) de distância de qualquer treino que use os mesmos grupos.
+// Procura nova data para um treino faltado: até 6 dias depois,
+// sem outro treino no dia e com >= 48 h de distância de qualquer treino que use os mesmos grupos.
 export function proporRemarcacao({ treinoFaltado, dataFalta, agenda, hoje = isoLocal(), limite }) {
-  const ocupados = agenda.flatMap((d) => d.itens.filter((i) => i.status !== 'falta').map((i) => ({ data: d.data, grupos: i.treino.grupos })))
-  const ehPerna = (g) => g.some((x) => PERNAS.includes(x))
+  const ocupados = agenda.flatMap((d) => d.itens.filter(ATIVO).map((i) => ({ data: d.data, grupos: i.treino.grupos })))
   const inicioBusca = hoje > dataFalta ? hoje : somaDias(dataFalta, 1)
   for (let k = 0; k < 7; k++) {
     const d = somaDias(inicioBusca, k)
     if (limite && d > limite) break
     if (difDias(dataFalta, d) > 6) break
     if (ocupados.some((o) => o.data === d)) continue
-    const conflito = ocupados.some((o) => {
-      const dist = Math.abs(difDias(o.data, d))
-      if (dist >= 2) return false
-      const compartilha = o.grupos.some((g) => treinoFaltado.grupos.includes(g))
-      const pernasSeguidas = ehPerna(o.grupos) && ehPerna(treinoFaltado.grupos)
-      return compartilha || pernasSeguidas
-    })
-    if (!conflito) return d
+    if (!ocupados.some((o) => conflitam(o.grupos, treinoFaltado.grupos, Math.abs(difDias(o.data, d))))) return d
+  }
+  return null
+}
+
+// Dia de descanso: qual treino dos próximos dias pode ser feito hoje sem quebrar as 48 h?
+export function proporAdiantar({ agenda, hoje = isoLocal() }) {
+  const itens = agenda.flatMap((d) => d.itens.map((i) => ({ ...i, data: d.data })))
+  if (itens.some((i) => i.data === hoje && ATIVO(i))) return null
+  const candidatos = itens.filter((i) => i.data > hoje && i.status === 'planejada' && !i.remarcadaDe).sort((a, b) => (a.data < b.data ? -1 : 1))
+  for (const c of candidatos) {
+    const outros = itens.filter((i) => i !== c && ATIVO(i) && i.data !== c.data)
+    const ok = !outros.some((o) => conflitam(o.treino.grupos, c.treino.grupos, Math.abs(difDias(o.data, hoje))))
+    if (ok) return c
   }
   return null
 }
@@ -177,7 +210,7 @@ export function proporRemarcacao({ treinoFaltado, dataFalta, agenda, hoje = isoL
 // ---------- relatórios ----------
 export function resumoPeriodo({ agenda, series, habitos, de, ate }) {
   const itens = agenda.filter((d) => d.data >= de && d.data <= ate).flatMap((d) => d.itens)
-  const planejados = itens.filter((i) => !i.remarcadaDe).length
+  const planejados = itens.filter((i) => !i.remarcadaPara).length
   const feitos = itens.filter((i) => i.status === 'concluida').length
   const faltas = itens.filter((i) => i.status === 'falta').length
   const s = series.filter((x) => x.data >= de && x.data <= ate)

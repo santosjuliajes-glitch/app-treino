@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase'
 import { checarConquistas, chk, urlAssinada, useDados } from '../lib/dados'
-import { avisoPeso, fmtData } from '../lib/logica'
+import { avisoPeso, fmtData, somaDias } from '../lib/logica'
+import { Clock, Dumbbell, Layers, X } from 'lucide-react'
+import MapaMuscular, { seriesPorRegiao } from './MapaMuscular'
 import { Grafico, Topo, enviarArquivo, useToast } from '../ui'
 
 const CAMPOS = [
@@ -70,7 +72,7 @@ function Medidas() {
             {CAMPOS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
         </div>
-        <Grafico pontos={pontos} unidade={campo === 'peso' ? 'kg' : 'cm'} />
+        <Grafico pontos={pontos} unidade={campo === 'peso' ? 'kg' : 'cm'} cor="#7f9576" />
       </div>
       <form className="card" onSubmit={salvar}>
         <h2>Registrar medidas</h2>
@@ -92,7 +94,7 @@ function Medidas() {
           {[...lista].reverse().map((m) => (
             <div key={m.id} className="linha entre pequeno">
               <span><b>{fmtData(m.data)}</b> · {CAMPOS.filter(([k]) => m[k] != null).map(([k, n, u]) => `${n} ${m[k]}${u}`).join(' · ')}</span>
-              <button className="btn cinza peq icone" aria-label="Excluir" onClick={() => excluir(m)}>✕</button>
+              <button className="btn cinza peq icone" aria-label="Excluir" onClick={() => excluir(m)}><X size={16} /></button>
             </div>
           ))}
         </div>
@@ -178,7 +180,7 @@ function Fotos() {
           {[...doAngulo].reverse().map((f) => (
             <div key={f.id} style={{ display: 'grid', gap: 4 }}>
               <Foto path={f.path} alt={fmtData(f.data)} />
-              <div className="linha entre pequeno"><span>{fmtData(f.data)}</span><button className="btn cinza peq icone" style={{ minHeight: 32, width: 32 }} aria-label="Excluir foto" onClick={() => excluir(f)}>✕</button></div>
+              <div className="linha entre pequeno"><span>{fmtData(f.data)}</span><button className="btn cinza peq icone" style={{ minHeight: 32, width: 32 }} aria-label="Excluir foto" onClick={() => excluir(f)}><X size={14} /></button></div>
             </div>
           ))}
         </div>
@@ -224,10 +226,40 @@ function Cargas() {
           return (
             <div key={k} className="linha entre pequeno">
               <span>{d.exPorId[k].nome}</span>
-              <b>{maior} kg {maior > primeira && <span className="chip verde">+{Math.round((maior - primeira) * 10) / 10}</span>}</b>
+              <b>{maior} kg {maior > primeira && <span className="chip ok">+{Math.round((maior - primeira) * 10) / 10}</span>}</b>
             </div>
           )
         })}
+      </div>
+    </>
+  )
+}
+
+function VisaoGeral() {
+  const d = useDados()
+  const [series, setSeries] = useState([])
+  useEffect(() => {
+    supabase
+      .from('series_registradas')
+      .select('exercicio_id,carga,reps,sessao:sessoes!inner(data)')
+      .gte('sessao.data', somaDias(d.hoje, -29))
+      .then((r) => setSeries(r.data || []))
+  }, [])
+  const sess = d.sessoes.filter((s) => s.status === 'concluida' && s.data >= somaDias(d.hoje, -29))
+  const horas = sess.reduce((a, s) => a + (s.concluida_em ? Math.min(3, Math.max(0, (new Date(s.concluida_em) - new Date(s.created_at)) / 3600000)) : 0), 0)
+  return (
+    <>
+      <div className="card cinza">
+        <span className="muted pequeno" style={{ fontWeight: 600 }}>Últimos 30 dias</span>
+        <div className="grade3" style={{ textAlign: 'center' }}>
+          <div><Dumbbell size={20} color="var(--salvia-escuro)" /><div className="muted pequeno">Treinos</div><div className="num">{sess.length}</div></div>
+          <div style={{ borderInline: '1px solid var(--linha)' }}><Layers size={20} color="var(--salvia-escuro)" /><div className="muted pequeno">Séries</div><div className="num">{series.length}</div></div>
+          <div><Clock size={20} color="var(--salvia-escuro)" /><div className="muted pequeno">Horas</div><div className="num">{horas.toFixed(1).replace('.', ',')}</div></div>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Mapa muscular</h2>
+        <MapaMuscular contagem={seriesPorRegiao(series, d.exPorId)} />
       </div>
     </>
   )
@@ -237,11 +269,12 @@ export default function Evolucao() {
   const [aba, setAba] = useState('medidas')
   return (
     <>
-      <Topo titulo="Evolução corporal" sub="Medidas, fotos e cargas" />
+      <Topo titulo="Evolução" sub="Corpo, cargas e fotos" />
       <div className="conteudo">
-        <div className="opcoes">
-          {[['medidas', 'Medidas'], ['fotos', 'Fotos'], ['cargas', 'Cargas']].map(([v, t]) => (
-            <button key={v} className={aba === v ? 'on' : ''} style={{ flex: 1, minHeight: 44 }} onClick={() => setAba(v)}>{t}</button>
+        <VisaoGeral />
+        <div className="abas">
+          {[['medidas', 'Medidas'], ['cargas', 'Cargas'], ['fotos', 'Fotos']].map(([v, t]) => (
+            <button key={v} className={aba === v ? 'on' : ''} onClick={() => setAba(v)}>{t}</button>
           ))}
         </div>
         {aba === 'medidas' && <Medidas />}

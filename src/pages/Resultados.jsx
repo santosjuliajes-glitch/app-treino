@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import { chk, useDados } from '../lib/dados'
 import { ETAPAS, deIso, fmtData, inicioSemana, isoLocal, resumoPeriodo, somaDias } from '../lib/logica'
-import { Topo, useToast } from '../ui'
+import { Grafico, Topo, useToast } from '../ui'
+import { Award, Check, ChevronLeft, ChevronRight, Circle, Droplet, Egg, Lock, Moon, X, Zap } from 'lucide-react'
 
 const TODAS = [
   ['primeiro_treino', 'Primeiro treino concluído'],
@@ -84,7 +85,7 @@ export default function Resultados() {
   }
   const alternarMeta = async (m) => {
     chk(await supabase.from('metas').update({ concluida: !m.concluida }).eq('id', m.id))
-    if (!m.concluida) toast('Meta concluída! 🎉')
+    if (!m.concluida) toast('Meta concluída!')
     carregar()
   }
   const excluirMeta = async (m) => {
@@ -111,24 +112,24 @@ export default function Resultados() {
               const passou = st.dia > e.ate
               return (
                 <div key={e.id} className="linha entre pequeno">
-                  <span>{passou ? '✅' : atual ? '🌸' : '○'} <b>{e.nome}</b> <span className="muted">· dias {e.de}–{e.ate}</span></span>
-                  {atual && <span className="chip rosa">agora</span>}
+                  <span className="linha" style={{ gap: 8 }}>{passou ? <Check size={16} color="var(--ok)" /> : atual ? <Circle size={16} fill="var(--laranja)" color="var(--laranja)" /> : <Circle size={16} color="var(--texto-3)" />}<b>{e.nome}</b><span className="muted">dias {e.de}–{e.ate}</span></span>
+                  {atual && <span className="chip laranja">agora</span>}
                 </div>
               )
             })}
           </div>
         </div>
 
-        <div className="opcoes">
+        <div className="abas">
           {[['semana', 'Semanal'], ['mes', 'Mensal']].map(([v, t]) => (
-            <button key={v} className={tipo === v ? 'on' : ''} style={{ flex: 1, minHeight: 44 }} onClick={() => { setTipo(v); setRef(d.hoje) }}>{t}</button>
+            <button key={v} className={tipo === v ? 'on' : ''} onClick={() => { setTipo(v); setRef(d.hoje) }}>{t}</button>
           ))}
         </div>
         <div className="card">
           <div className="linha entre">
-            <button className="voltar" aria-label="Período anterior" onClick={() => andar(-1)}>‹</button>
+            <button className="voltar" aria-label="Período anterior" onClick={() => andar(-1)}><ChevronLeft size={20} /></button>
             <h2 style={{ textAlign: 'center' }}>{p.titulo}</h2>
-            <button className="voltar" aria-label="Próximo período" onClick={() => andar(1)}>›</button>
+            <button className="voltar" aria-label="Próximo período" onClick={() => andar(1)}><ChevronRight size={20} /></button>
           </div>
           <div className="grade3">
             <div><div className="num">{r.feitos}/{r.planejados}</div><div className="muted pequeno">treinos feitos</div></div>
@@ -140,10 +141,10 @@ export default function Resultados() {
           </div>
           <div className="sep" />
           <div className="grade2 pequeno">
-            <span>💧 Água média: <b>{r.agua ? fmt(r.agua / 1000, 1) + ' L' : '—'}</b></span>
-            <span>🥚 Proteína média: <b>{r.proteina ? fmt(r.proteina) + ' g' : '—'}</b></span>
-            <span>😴 Sono médio: <b>{r.sono ? fmt(r.sono, 1) + ' h' : '—'}</b></span>
-            <span>⚡ Disposição: <b>{r.disposicao ? fmt(r.disposicao, 1) + '/5' : '—'}</b></span>
+            <span className="linha" style={{ gap: 6 }}><Droplet size={15} color="var(--salvia-escuro)" />Água: <b>{r.agua ? fmt(r.agua / 1000, 1) + ' L' : '—'}</b></span>
+            <span className="linha" style={{ gap: 6 }}><Egg size={15} color="var(--salvia-escuro)" />Proteína: <b>{r.proteina ? fmt(r.proteina) + ' g' : '—'}</b></span>
+            <span className="linha" style={{ gap: 6 }}><Moon size={15} color="var(--salvia-escuro)" />Sono: <b>{r.sono ? fmt(r.sono, 1) + ' h' : '—'}</b></span>
+            <span className="linha" style={{ gap: 6 }}><Zap size={15} color="var(--salvia-escuro)" />Disposição: <b>{r.disposicao ? fmt(r.disposicao, 1) + '/5' : '—'}</b></span>
           </div>
           {subiram.length > 0 && (
             <>
@@ -160,7 +161,7 @@ export default function Resultados() {
         </div>
 
         {st.dia >= 85 && (
-          <div className="card suave">
+          <div className="card salvia">
             <h2>Avaliação dos 90 dias</h2>
             <ul className="limpa pequeno">
               {['cintura', 'abdomen', 'quadril', 'gluteos', 'coxas', 'bracos', 'peso'].map((k) =>
@@ -178,7 +179,7 @@ export default function Resultados() {
               const ok = conquistas.find((x) => x.codigo === c)
               return (
                 <div key={c} className="linha entre pequeno" style={{ opacity: ok ? 1 : 0.45 }}>
-                  <span>{ok ? '🏅' : '🔒'} {t}</span>
+                  <span className="linha" style={{ gap: 8 }}>{ok ? <Award size={16} color="var(--laranja)" /> : <Lock size={15} color="var(--texto-3)" />}{t}</span>
                   {ok && <span className="muted">{new Date(ok.data).toLocaleDateString('pt-BR')}</span>}
                 </div>
               )
@@ -195,7 +196,7 @@ export default function Resultados() {
                 <input type="checkbox" style={{ width: 24, minHeight: 24 }} checked={m.concluida} onChange={() => alternarMeta(m)} />
                 <span style={{ textDecoration: m.concluida ? 'line-through' : 'none' }}>{m.titulo}{m.prazo && <span className="muted pequeno"> · até {fmtData(m.prazo)}</span>}</span>
               </label>
-              <button className="btn cinza peq icone" aria-label="Excluir meta" onClick={() => excluirMeta(m)}>✕</button>
+              <button className="btn cinza peq icone" aria-label="Excluir meta" onClick={() => excluirMeta(m)}><X size={16} /></button>
             </div>
           ))}
           <form onSubmit={addMeta} className="lista">

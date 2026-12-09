@@ -13,9 +13,11 @@ import Evolucao from './pages/Evolucao'
 import Habitos from './pages/Habitos'
 import Resultados from './pages/Resultados'
 import Perfil from './pages/Perfil'
+import Iniciar from './pages/Iniciar'
 
 function Conteudo() {
   const d = useDados()
+  const [iniciar, setIniciar] = useState(false)
   if (d.carregando) return <div className="vazio" style={{ paddingTop: 80 }}>Carregando seu programa…</div>
   if (d.erro && !d.programa)
     return (
@@ -30,7 +32,7 @@ function Conteudo() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Hoje />} />
+        <Route path="/" element={<Hoje onIniciar={() => setIniciar(true)} />} />
         <Route path="/sessao/:id" element={<Sessao />} />
         <Route path="/exercicio/:exId" element={<Exercicio />} />
         <Route path="/treinos" element={<Treinos />} />
@@ -41,7 +43,8 @@ function Conteudo() {
         <Route path="/perfil" element={<Perfil />} />
         <Route path="*" element={<Hoje />} />
       </Routes>
-      <Nav />
+      <Nav onMais={() => setIniciar(true)} />
+      {iniciar && <Iniciar onFechar={() => setIniciar(false)} />}
     </>
   )
 }

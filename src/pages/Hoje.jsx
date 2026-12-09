@@ -1,16 +1,72 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, CalendarDays, Clock, Droplet, Dumbbell, Flame, Layers, ListChecks, TrendingDown, TrendingUp, UserRound, Minus } from 'lucide-react'
 import { supabase } from '../supabase'
 import { abrirSessao, chk, responderSugestao, useDados } from '../lib/dados'
-import { DIAS, DIAS_CURTOS, avisoPeso, diaSemana, fmtData, somaDias } from '../lib/logica'
-import { Miniatura, Rodape, Topo, useToast } from '../ui'
+import { DIAS, DIAS_CURTOS, avisoPeso, diaSemana, fmtData, inicioSemana, proporAdiantar, somaDias } from '../lib/logica'
+import { Rodape, useToast } from '../ui'
 import { useFalta } from './Falta'
+import { treinarHoje } from './Iniciar'
 
-const ROTULO = { concluida: ['Concluído', 'verde'], falta: ['Falta', 'vermelho'], em_andamento: ['Em andamento', 'amarelo'], planejada: ['Planejado', 'rosa'], pendente: ['Sem registro', 'amarelo'] }
+const ROTULO = {
+  concluida: ['Concluído', 'ok'],
+  falta: ['Falta', 'erro'],
+  em_andamento: ['Em andamento', 'laranja'],
+  planejada: ['Planejado', 'salvia'],
+  pendente: ['Sem registro', 'aviso'],
+  remarcado: ['Remarcado', ''],
+}
 
-export function ItemTreino({ item, falta, compacto }) {
+export function minutosEstimados(treino, descansoPadrao = 90) {
+  const s = treino.itens.reduce((acc, i) => acc + (i.duracao_min ? i.duracao_min * 60 : i.series * (45 + (i.descanso_s || descansoPadrao))), 0)
+  return Math.max(5, Math.round(s / 60 / 5) * 5)
+}
+
+function Anel({ pct }) {
+  const r = 32, c = 2 * Math.PI * r
+  return (
+    <div className="anel" aria-label={`${pct}% da meta`}>
+      <svg viewBox="0 0 76 76">
+        <circle cx="38" cy="38" r={r} fill="none" stroke="rgba(255,255,255,.3)" strokeWidth="7" />
+        <circle cx="38" cy="38" r={r} fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
+      </svg>
+      <span>{pct}%</span>
+    </div>
+  )
+}
+
+// Card escuro "plano do dia", no estilo da referência
+export function CardPlano({ item, onIniciar, abrindo, d }) {
+  const ex = d.exPorId[item.treino.itens[0]?.exercicio_id]
+  const grupos = [...new Set(item.treino.itens.flatMap((i) => d.exPorId[i.exercicio_id]?.grupos || []).filter((g) => g !== 'Cardio'))].slice(0, 3)
+  const [rot] = ROTULO[item.status] || ROTULO.planejada
+  return (
+    <div className="plano">
+      {ex?.midia?.[0] ? <img src={ex.midia[0]} alt="" /> : <div />}
+      <div className="info">
+        <div style={{ display: 'grid', gap: 6 }}>
+          <span className="chip vidro" style={{ justifySelf: 'start' }}>Treino {item.treino.letra} · {rot}</span>
+          <h2>{item.treino.nome}</h2>
+          <div className="pequeno" style={{ color: 'rgba(255,255,255,.7)' }}>{grupos.join(' · ')}</div>
+        </div>
+        <div className="meta">
+          <span><Clock size={14} /> ~{minutosEstimados(item.treino, d.perfil?.descanso_padrao)} min</span>
+          <span><Layers size={14} /> {item.treino.itens.length} exercícios</span>
+        </div>
+      </div>
+      {item.status !== 'falta' && item.status !== 'remarcado' && (
+        <button className="btn redondo ir" aria-label={item.status === 'concluida' ? 'Ver treino' : 'Começar treino'} onClick={onIniciar} disabled={abrindo}>
+          <ArrowRight size={20} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function ItemTreino({ item, falta }) {
   const nav = useNavigate()
   const toast = useToast()
+  const d = useDados()
   const [abrindo, setAbrindo] = useState(false)
   const [rot, cor] = ROTULO[item.status] || ROTULO.planejada
   const iniciar = async () => {
@@ -23,29 +79,28 @@ export function ItemTreino({ item, falta, compacto }) {
       setAbrindo(false)
     }
   }
+  const ex = d.exPorId[item.treino.itens[0]?.exercicio_id]
   return (
-    <div className="card">
-      <div className="linha entre">
-        <div>
+    <div className="card" style={{ gap: 10 }}>
+      <div className="linha">
+        {ex?.midia?.[0] ? <img className="thumb" src={ex.midia[0]} alt="" /> : <div className="thumb" />}
+        <div style={{ flex: 1 }}>
           <div className="muted pequeno">
-            {DIAS[diaSemana(item.data)]} · {fmtData(item.data)}
+            {DIAS[diaSemana(item.data)]}, {fmtData(item.data)}
             {item.remarcadaDe && ` · remarcado de ${fmtData(item.remarcadaDe)}`}
           </div>
-          <h2>Treino {item.treino.letra} — {item.treino.nome}</h2>
-          <div className="muted pequeno">{item.treino.itens.length} exercícios</div>
+          <b>Treino {item.treino.letra} · {item.treino.nome}</b>
         </div>
         <span className={`chip ${cor}`}>{rot}</span>
       </div>
-      {item.remarcadaPara && <p className="muted pequeno">Remarcado para {fmtData(item.remarcadaPara)}.</p>}
-      {item.status !== 'falta' && (
+      {item.remarcadaPara && <p className="muted pequeno">Remarcado para {DIAS[diaSemana(item.remarcadaPara)].toLowerCase()}, {fmtData(item.remarcadaPara)}.</p>}
+      {item.status !== 'falta' && item.status !== 'remarcado' && (
         <div className="linha">
-          <button className="btn" style={{ flex: 1 }} onClick={iniciar} disabled={abrindo}>
-            {item.status === 'concluida' ? 'Ver treino' : item.status === 'em_andamento' ? 'Continuar treino' : item.status === 'pendente' ? 'Registrar que fiz' : 'Iniciar treino'}
+          <button className="btn peq" style={{ flex: 1 }} onClick={iniciar} disabled={abrindo}>
+            {item.status === 'concluida' ? 'Ver treino' : item.status === 'em_andamento' ? 'Continuar' : item.status === 'pendente' ? 'Registrar que fiz' : 'Começar'}
           </button>
-          {!compacto && item.status !== 'concluida' && (
-            <button className="btn cinza" onClick={() => falta.registrar(item)}>
-              Faltei
-            </button>
+          {item.status !== 'concluida' && falta && (
+            <button className="btn contorno peq" onClick={() => falta.registrar(item)}>Faltei</button>
           )}
         </div>
       )}
@@ -56,30 +111,39 @@ export function ItemTreino({ item, falta, compacto }) {
 export function CardSugestao({ sug, exercicio, onFeito }) {
   const [carga, setCarga] = useState(sug.carga_sugerida ?? '')
   const toast = useToast()
-  const cor = { aumentar: 'verde', manter: 'rosa', reduzir: 'amarelo', trocar: 'amarelo' }[sug.tipo]
-  const titulo = { aumentar: 'Sugestão: aumentar carga', manter: 'Sugestão: manter a carga', reduzir: 'Sugestão: reduzir carga', trocar: 'Sugestão: trocar exercício' }[sug.tipo]
+  const cfg = {
+    aumentar: ['Aumentar carga', 'ok', TrendingUp],
+    manter: ['Manter carga', 'salvia', Minus],
+    reduzir: ['Reduzir carga', 'aviso', TrendingDown],
+    trocar: ['Trocar exercício', 'aviso', TrendingDown],
+  }[sug.tipo]
+  const Icone = cfg[2]
   const responder = async (aceitar) => {
     await responderSugestao(sug, aceitar, carga === '' ? null : Number(carga))
-    toast(aceitar ? 'Carga da ficha atualizada' : 'Sugestão ignorada')
+    toast(aceitar ? 'Carga da ficha atualizada' : 'Sugestão dispensada')
     onFeito?.()
   }
   return (
-    <div className="card suave">
-      <div className="linha entre">
-        <b>{exercicio?.nome}</b>
-        <span className={`chip ${cor}`}>{titulo.replace('Sugestão: ', '')}</span>
+    <div className="card">
+      <div className="linha">
+        <span className={`icone-circ ${sug.tipo === 'aumentar' ? 'laranja' : ''}`}><Icone size={18} /></span>
+        <div style={{ flex: 1 }}>
+          <b>{exercicio?.nome}</b>
+          <div className="muted pequeno">{cfg[0]}</div>
+        </div>
+        {sug.tipo !== 'manter' && sug.carga_sugerida != null && <span className={`chip ${cfg[1]}`}>{sug.carga_atual} → {sug.carga_sugerida} kg</span>}
       </div>
-      <p className="pequeno">{sug.motivo}</p>
+      <p className="pequeno muted">{sug.motivo}</p>
       {sug.tipo !== 'manter' && sug.carga_sugerida != null && (
         <div className="linha">
-          <span className="muted pequeno">De {sug.carga_atual} kg para</span>
-          <input type="number" inputMode="decimal" step="0.5" style={{ width: 96 }} value={carga} onChange={(e) => setCarga(e.target.value)} aria-label="Carga sugerida" />
+          <span className="muted pequeno" style={{ flex: 1 }}>Nova carga da ficha</span>
+          <input type="number" inputMode="decimal" step="0.5" style={{ width: 100 }} value={carga} onChange={(e) => setCarga(e.target.value)} aria-label="Carga sugerida em kg" />
           <span className="muted pequeno">kg</span>
         </div>
       )}
       <div className="linha">
         {sug.tipo === 'manter' ? (
-          <button className="btn sec peq" style={{ flex: 1 }} onClick={() => responder(false)}>Ok, entendi</button>
+          <button className="btn cinza peq" style={{ flex: 1 }} onClick={() => responder(false)}>Entendi</button>
         ) : (
           <>
             <button className="btn peq" style={{ flex: 1 }} onClick={() => responder(true)}>Aceitar</button>
@@ -91,119 +155,167 @@ export function CardSugestao({ sug, exercicio, onFeito }) {
   )
 }
 
-export default function Hoje() {
+function saudacao() {
+  const h = new Date().getHours()
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
+}
+
+export default function Hoje({ onIniciar }) {
   const d = useDados()
+  const nav = useNavigate()
+  const toast = useToast()
   const falta = useFalta()
   const [sugs, setSugs] = useState([])
   const [medidas, setMedidas] = useState([])
+  const [volume, setVolume] = useState(0)
+  const [abrindo, setAbrindo] = useState(false)
   const carregarSugs = async () => {
     setSugs(chk(await supabase.from('sugestoes').select('*').eq('status', 'pendente').order('created_at', { ascending: false }).limit(10)))
   }
   useEffect(() => {
     carregarSugs()
     supabase.from('medidas').select('data,peso').order('data').then((r) => setMedidas(r.data || []))
+    supabase
+      .from('series_registradas')
+      .select('carga,reps,sessao:sessoes!inner(data)')
+      .gte('sessao.data', inicioSemana(d.hoje))
+      .then((r) => setVolume((r.data || []).reduce((a, x) => a + (Number(x.carga) || 0) * (x.reps || 0), 0)))
   }, [d.sessoes])
 
   const { status, hoje } = d
-  const doDia = d.semanaAtual.find((x) => x.data === hoje)?.itens || []
+  const semana = d.semanaAtual
+  const itensSemana = semana.flatMap((x) => x.itens).filter((i) => i.status !== 'remarcado')
+  const feitosSemana = itensSemana.filter((i) => i.status === 'concluida').length
+  const metaSemana = Math.max(itensSemana.length, 1)
+  const pct = Math.round((feitosSemana / metaSemana) * 100)
+  const totalFeitos = d.sessoes.filter((s) => s.status === 'concluida').length
+  const doDia = (semana.find((x) => x.data === hoje)?.itens || []).filter((i) => i.status !== 'remarcado')
+  const principal = doDia.find((i) => i.status !== 'falta') || doDia[0]
   const pendentes = d.agendaDe(somaDias(hoje, -6), somaDias(hoje, -1)).flatMap((x) => x.itens).filter((i) => i.status === 'pendente')
-  const proximo = d.agendaDe(somaDias(hoje, 1), somaDias(hoje, 8)).flatMap((x) => x.itens).find((i) => i.status === 'planejada')
+  const adiantar = !principal ? proporAdiantar({ agenda: d.agendaDe(somaDias(hoje, -2), somaDias(hoje, 7)), hoje }) : null
   const aviso = avisoPeso(medidas, d.perfil?.altura_cm)
+
+  const iniciar = async (item) => {
+    setAbrindo(true)
+    try {
+      const s = await abrirSessao({ treino: item.treino, data: item.data, sessaoExistente: item.sessao })
+      nav(`/sessao/${s.id}`)
+    } catch (e) {
+      toast(e.message)
+      setAbrindo(false)
+    }
+  }
+  const fazerAdiantado = async () => {
+    setAbrindo(true)
+    try {
+      const s = await treinarHoje({ d, treino: adiantar.treino })
+      await d.recarregar()
+      nav(`/sessao/${s.id}`)
+    } catch (e) {
+      toast(e.message)
+      setAbrindo(false)
+    }
+  }
 
   return (
     <>
-      <Topo
-        titulo={`Olá${d.perfil?.nome ? ', ' + d.perfil.nome : ''}!`}
-        sub={new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}
-        direita={<Link to="/perfil" className="voltar" aria-label="Perfil" style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>⚙︎</Link>}
-      />
+      <div className="topo" style={{ alignItems: 'flex-start', paddingTop: 26 }}>
+        <div>
+          <div className="muted" style={{ fontSize: '1rem' }}>{saudacao()},</div>
+          <h1>{d.perfil?.nome || new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).replace(/^./, (c) => c.toUpperCase())}</h1>
+          <div className="sub">{d.perfil?.nome ? 'Pronta para o treino de hoje?' : new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</div>
+        </div>
+        <Link to="/perfil" className="voltar" aria-label="Perfil"><UserRound size={20} /></Link>
+      </div>
       <div className="conteudo">
-        <div className="card rosa">
-          {status.antes ? (
-            <p>Seu programa começa em {fmtData(d.programa.inicio)}.</p>
-          ) : (
-            <>
-              <div className="linha entre">
-                <div>
-                  <div className="muted pequeno">Programa de 90 dias</div>
-                  <div className="num">Dia {Math.min(status.dia, 90)} de 90</div>
-                </div>
-                <span className="chip" style={{ background: 'rgba(255,255,255,.25)', color: '#fff' }}>
-                  Semana {status.semana} · {status.etapa.nome}
-                </span>
-              </div>
-              <div className="barra"><div style={{ width: status.pct + '%' }} /></div>
-              <p className="pequeno">{status.concluido ? 'Programa concluído! Veja seus resultados e planeje o próximo ciclo.' : status.etapa.orientacao}</p>
-            </>
-          )}
+        <div className="card laranja">
+          <div className="linha entre">
+            <div style={{ display: 'grid', gap: 6 }}>
+              <span className="muted pequeno" style={{ fontWeight: 600 }}>Meta da semana</span>
+              <b style={{ fontSize: '1.15rem' }}>{feitosSemana} de {itensSemana.length} treinos</b>
+              <div className="barra" style={{ width: 170 }}><div style={{ width: pct + '%' }} /></div>
+            </div>
+            <Anel pct={pct} />
+          </div>
+        </div>
+
+        <div className="grade2">
+          <div className="stat">
+            <span className="rot">Programa</span>
+            <span className="valor">Dia {Math.max(1, Math.min(status.dia, 90))}</span>
+            <span className="unid">de 90 · {status.etapa?.nome || 'começa em breve'}</span>
+            <span className="icone-bolha"><CalendarDays size={18} /></span>
+          </div>
+          <div className="stat">
+            <span className="rot">Volume na semana</span>
+            <span className="valor">{Math.round(volume).toLocaleString('pt-BR')}</span>
+            <span className="unid">kg · {totalFeitos} treino{totalFeitos === 1 ? '' : 's'} no total</span>
+            <span className="icone-bolha"><Flame size={18} /></span>
+          </div>
         </div>
 
         {aviso && <div className="card alerta"><p className="pequeno">{aviso}</p></div>}
 
-        <h2>Treino de hoje</h2>
-        {doDia.length ? (
-          doDia.map((it) => <ItemTreino key={it.treino.id + it.data} item={it} falta={falta} />)
+        <div className="secao"><h2>Treino de hoje</h2><Link to="/treinos">Ver agenda</Link></div>
+        {principal ? (
+          <>
+            <CardPlano item={principal} d={d} abrindo={abrindo} onIniciar={() => iniciar(principal)} />
+            {status.etapa && principal.status !== 'concluida' && <p className="muted pequeno" style={{ marginTop: -4 }}>{status.etapa.nome}: {status.etapa.orientacao}</p>}
+            {principal.status !== 'concluida' && principal.status !== 'falta' && (
+              <button className="btn contorno peq" style={{ justifySelf: 'start' }} onClick={() => falta.registrar(principal)}>Não vou conseguir treinar hoje</button>
+            )}
+          </>
         ) : (
-          <div className="card">
-            <b>Dia de descanso 🌸</b>
-            <p className="muted">Descansar também faz o músculo crescer. Hidrate-se e cuide do sono.</p>
-            {proximo && <p className="pequeno">Próximo: treino {proximo.treino.letra} na {DIAS[diaSemana(proximo.data)].toLowerCase()} ({fmtData(proximo.data)}).</p>}
+          <div className="card cinza">
+            <b>Hoje é dia de descanso</b>
+            <p className="muted">Descansar faz parte do ganho de massa muscular. Se quiser treinar mesmo assim:</p>
+            {adiantar ? (
+              <button className="btn" onClick={fazerAdiantado} disabled={abrindo}>
+                Fazer o treino {adiantar.treino.letra} hoje <ArrowRight size={18} />
+              </button>
+            ) : (
+              <p className="pequeno muted">Nenhum treino desta semana pode ser feito hoje sem quebrar as 48 h de recuperação.</p>
+            )}
+            <button className="btn branco peq" onClick={onIniciar}>Escolher outro treino</button>
           </div>
         )}
 
-        {pendentes.length > 0 && (
-          <>
-            <h2>Treinos sem registro</h2>
-            {pendentes.map((it) => (
-              <ItemTreino key={it.treino.id + it.data} item={it} falta={falta} />
-            ))}
-          </>
-        )}
-
-        {sugs.length > 0 && (
-          <>
-            <h2>Sugestões de carga</h2>
-            {sugs.map((s) => (
-              <CardSugestao key={s.id} sug={s} exercicio={d.exPorId[s.exercicio_id]} onFeito={carregarSugs} />
-            ))}
-          </>
-        )}
-
-        <h2>Esta semana</h2>
         <div className="card">
-          <div className="grade3" style={{ gridTemplateColumns: 'repeat(7,1fr)', gap: 4 }}>
-            {d.semanaAtual.map((dia) => {
-              const it = dia.itens[0]
-              const cls = it ? (it.status === 'concluida' ? 'chip verde' : it.status === 'falta' ? 'chip vermelho' : it.status === 'pendente' ? 'chip amarelo' : 'chip rosa') : 'chip'
+          <div className="semana">
+            {semana.map((dia) => {
+              const it = dia.itens.find((i) => i.status !== 'remarcado')
+              const cls = it ? it.status : ''
               return (
-                <div key={dia.data} style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
-                  <span className="pequeno muted" style={{ fontWeight: dia.data === hoje ? 700 : 400 }}>{DIAS_CURTOS[diaSemana(dia.data)]}</span>
-                  <span className={cls} style={{ minWidth: 30, justifyContent: 'center' }}>{dia.itens.map((i) => i.treino.letra).join('') || '·'}</span>
+                <div key={dia.data} className="dia">
+                  <span style={{ color: dia.data === hoje ? 'var(--texto)' : undefined }}>{DIAS_CURTOS[diaSemana(dia.data)]}</span>
+                  <span className={`bola ${cls} ${dia.data === hoje ? 'hoje' : ''}`}>{it ? it.treino.letra : '·'}</span>
                 </div>
               )
             })}
           </div>
         </div>
 
-        {doDia[0] && doDia[0].treino.itens.length > 0 && (
+        {pendentes.length > 0 && (
           <>
-            <h2>Exercícios de hoje</h2>
-            <div className="lista">
-              {doDia[0].treino.itens.map((i) => {
-                const ex = d.exPorId[i.exercicio_id]
-                return (
-                  <Link key={i.id} to={`/exercicio/${ex.id}?item=${i.id}`} className="item">
-                    <Miniatura exercicio={ex} />
-                    <div className="txt">
-                      <b>{ex.nome}</b>
-                      <span className="muted pequeno">{ex.grupos.join(' · ')}</span>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
+            <div className="secao"><h2>Sem registro</h2></div>
+            {pendentes.map((it) => <ItemTreino key={it.treino.id + it.data} item={it} falta={falta} />)}
           </>
         )}
+
+        {sugs.length > 0 && (
+          <>
+            <div className="secao"><h2>Sugestões de carga</h2></div>
+            {sugs.map((s) => <CardSugestao key={s.id} sug={s} exercicio={d.exPorId[s.exercicio_id]} onFeito={carregarSugs} />)}
+          </>
+        )}
+
+        <div className="secao"><h2>Atalhos</h2></div>
+        <div className="acoes">
+          <button className="acao" onClick={onIniciar}><Dumbbell />Iniciar treino</button>
+          <Link className="acao" to="/treinos"><ListChecks />Fichas</Link>
+          <Link className="acao" to="/habitos"><Droplet />Hábitos</Link>
+          <Link className="acao" to="/evolucao"><TrendingUp />Evolução</Link>
+        </div>
         <Rodape />
       </div>
       {falta.elemento}

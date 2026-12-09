@@ -3,8 +3,10 @@ import { supabase } from '../supabase'
 import { chk, useDados } from '../lib/dados'
 import { DIAS_CURTOS, diaSemana, fmtData, somaDias } from '../lib/logica'
 import { Topo, useToast } from '../ui'
+import { Activity, AlertTriangle, ChevronLeft, ChevronRight, Droplet, Egg, Moon, Zap } from 'lucide-react'
 
-const DISPOSICAO = ['😩', '😕', '🙂', '😊', '🤩']
+const DISPOSICAO = ['Muito baixa', 'Baixa', 'Ok', 'Boa', 'Ótima']
+const Tit = ({ ic: Ic, children }) => <h3 className="linha" style={{ gap: 8 }}><span className="icone-circ" style={{ width: 34, height: 34 }}><Ic size={17} /></span>{children}</h3>
 
 export default function Habitos() {
   const d = useDados()
@@ -38,54 +40,54 @@ export default function Habitos() {
       <Topo titulo="Hábitos e recuperação" sub={data === d.hoje ? 'Hoje' : fmtData(data)} />
       <div className="conteudo">
         <div className="linha">
-          <button className="btn cinza peq icone" aria-label="Dia anterior" onClick={() => setData(somaDias(data, -1))}>‹</button>
+          <button className="btn cinza peq icone" aria-label="Dia anterior" onClick={() => setData(somaDias(data, -1))}><ChevronLeft size={18} /></button>
           <input type="date" value={data} max={d.hoje} onChange={(e) => setData(e.target.value)} />
-          <button className="btn cinza peq icone" aria-label="Próximo dia" disabled={data >= d.hoje} onClick={() => setData(somaDias(data, 1))}>›</button>
+          <button className="btn cinza peq icone" aria-label="Próximo dia" disabled={data >= d.hoje} onClick={() => setData(somaDias(data, 1))}><ChevronRight size={18} /></button>
         </div>
 
         <div className="card">
-          <div className="linha entre"><h3>💧 Água</h3><b>{((h.agua_ml || 0) / 1000).toFixed(2).replace('.', ',')} / {(metaAgua / 1000).toFixed(1).replace('.', ',')} L</b></div>
+          <div className="linha entre"><Tit ic={Droplet}>Água</Tit><b>{((h.agua_ml || 0) / 1000).toFixed(2).replace('.', ',')} / {(metaAgua / 1000).toFixed(1).replace('.', ',')} L</b></div>
           <div className="barra cinza"><div style={{ width: Math.min(100, ((h.agua_ml || 0) / metaAgua) * 100) + '%' }} /></div>
           <div className="linha">
-            <button className="btn sec" style={{ flex: 1 }} onClick={() => salvar({ agua_ml: (h.agua_ml || 0) + 250 })}>+ 1 copo (250 ml)</button>
+            <button className="btn sec" style={{ flex: 1 }} onClick={() => salvar({ agua_ml: (h.agua_ml || 0) + 250 })}>+250 ml</button>
             <button className="btn sec" style={{ flex: 1 }} onClick={() => salvar({ agua_ml: (h.agua_ml || 0) + 500 })}>+ 500 ml</button>
             <button className="btn cinza icone" aria-label="Desfazer 250 ml" onClick={() => salvar({ agua_ml: Math.max(0, (h.agua_ml || 0) - 250) })}>−</button>
           </div>
         </div>
 
         <div className="card">
-          <div className="linha entre"><h3>🥚 Proteína</h3><b>{h.proteina_g || 0} / {metaProt} g</b></div>
+          <div className="linha entre"><Tit ic={Egg}>Proteína</Tit><b>{h.proteina_g || 0} / {metaProt} g</b></div>
           <div className="barra cinza"><div style={{ width: Math.min(100, ((h.proteina_g || 0) / metaProt) * 100) + '%' }} /></div>
           <div className="linha">
             {[10, 20, 30].map((g) => (
               <button key={g} className="btn sec" style={{ flex: 1 }} onClick={() => salvar({ proteina_g: (h.proteina_g || 0) + g })}>+{g} g</button>
             ))}
-            <input type="number" inputMode="numeric" style={{ width: 84 }} aria-label="Proteína total em gramas" value={h.proteina_g ?? ''} onChange={(e) => setH({ ...h, proteina_g: num(e.target.value) })} onBlur={(e) => salvar({ proteina_g: num(e.target.value) })} />
+            <input type="number" inputMode="numeric" placeholder="total" style={{ width: 84 }} aria-label="Proteína total em gramas" value={h.proteina_g ?? ''} onChange={(e) => setH({ ...h, proteina_g: num(e.target.value) })} onBlur={(e) => salvar({ proteina_g: num(e.target.value) })} />
           </div>
           <p className="muted pequeno">Referência: 1 ovo ≈ 6 g · 100 g de frango ≈ 31 g · 1 pote de iogurte proteico ≈ 10–15 g. A meta é editável no perfil; o app não substitui nutricionista.</p>
         </div>
 
         <div className="card">
-          <h3>😴 Sono</h3>
+          <Tit ic={Moon}>Sono</Tit>
           <div className="opcoes">
             {[5, 6, 7, 8, 9].map((v) => (
               <button key={v} className={Number(h.sono_h) === v ? 'on' : ''} onClick={() => salvar({ sono_h: v })}>{v} h</button>
             ))}
-            <input type="number" inputMode="decimal" step="0.5" style={{ width: 84 }} aria-label="Horas de sono" value={h.sono_h ?? ''} onChange={(e) => setH({ ...h, sono_h: e.target.value })} onBlur={(e) => salvar({ sono_h: num(e.target.value) })} />
+            <input type="number" inputMode="decimal" step="0.5" placeholder="outro" style={{ width: 84, minHeight: 42, borderRadius: 999 }} aria-label="Horas de sono" value={h.sono_h ?? ''} onChange={(e) => setH({ ...h, sono_h: e.target.value })} onBlur={(e) => salvar({ sono_h: num(e.target.value) })} />
           </div>
         </div>
 
         <div className="card">
-          <h3>⚡ Disposição</h3>
+          <Tit ic={Zap}>Disposição</Tit>
           <div className="opcoes">
             {DISPOSICAO.map((e, i) => (
-              <button key={i} className={h.disposicao === i + 1 ? 'on' : ''} style={{ fontSize: '1.4rem', flex: 1 }} aria-label={`Disposição ${i + 1} de 5`} onClick={() => salvar({ disposicao: i + 1 })}>{e}</button>
+              <button key={i} className={h.disposicao === i + 1 ? 'on' : ''} style={{ flex: 1 }} aria-label={`Disposição: ${e}`} onClick={() => salvar({ disposicao: i + 1 })}>{e}</button>
             ))}
           </div>
         </div>
 
         <div className="card">
-          <h3>🩹 Dores</h3>
+          <Tit ic={Activity}>Dores</Tit>
           <div className="opcoes">
             {[0, 2, 4, 6, 8, 10].map((v) => (
               <button key={v} className={h.dor === v ? 'on' : ''} onClick={() => salvar({ dor: v })}>{v === 0 ? 'Nenhuma' : v}</button>
@@ -94,7 +96,7 @@ export default function Habitos() {
           {(h.dor ?? 0) > 0 && (
             <input placeholder="Onde? (ex.: posterior de coxa, lombar)" value={h.dor_local ?? ''} onChange={(e) => setH({ ...h, dor_local: e.target.value })} onBlur={(e) => salvar({ dor_local: e.target.value })} />
           )}
-          {(h.dor ?? 0) >= 6 && <p className="pequeno" style={{ color: 'var(--vermelho)' }}>Dor forte: evite treinar a região dolorida hoje e, se persistir, procure um profissional.</p>}
+          {(h.dor ?? 0) >= 6 && <p className="pequeno" style={{ color: 'var(--erro)' }}>Dor forte: evite treinar a região dolorida hoje e, se persistir, procure um profissional.</p>}
         </div>
 
         <div className="card">
@@ -102,16 +104,16 @@ export default function Habitos() {
           <div className="grade3" style={{ gridTemplateColumns: 'auto repeat(7,1fr)', fontSize: '0.75rem', textAlign: 'center' }}>
             <span />
             {Array.from({ length: 7 }, (_, i) => somaDias(d.hoje, i - 6)).map((dt) => <b key={dt}>{DIAS_CURTOS[diaSemana(dt)]}</b>)}
-            {[['💧', (x) => (x?.agua_ml ? (x.agua_ml / 1000).toFixed(1) : '·')], ['🥚', (x) => x?.proteina_g ?? '·'], ['😴', (x) => x?.sono_h ?? '·'], ['⚡', (x) => (x?.disposicao ? DISPOSICAO[x.disposicao - 1] : '·')], ['🩹', (x) => x?.dor ?? '·']].map(([ic, f]) => (
+            {[['Água (L)', (x) => (x?.agua_ml ? (x.agua_ml / 1000).toFixed(1) : '·')], ['Prot. (g)', (x) => x?.proteina_g ?? '·'], ['Sono (h)', (x) => x?.sono_h ?? '·'], ['Dispos.', (x) => x?.disposicao ?? '·'], ['Dor', (x) => x?.dor ?? '·']].map(([ic, f]) => (
               <Fragment key={ic}>
-                <span>{ic}</span>
+                <span style={{ textAlign: 'left', color: 'var(--texto-2)' }}>{ic}</span>
                 {Array.from({ length: 7 }, (_, i) => somaDias(d.hoje, i - 6)).map((dt) => <span key={ic + dt}>{f(semana.find((s) => s.data === dt))}</span>)}
               </Fragment>
             ))}
           </div>
         </div>
 
-        <div className="card suave">
+        <div className="card salvia">
           <h2>Desconfortos comuns</h2>
           <p className="pequeno">
             <b>Dor muscular tardia</b> (24–72 h depois do treino, músculo sensível ao toque) é normal, principalmente nas primeiras semanas. Ajuda: caminhar leve, dormir bem, beber água e comer proteína. Você pode treinar outros grupos musculares.
@@ -119,7 +121,7 @@ export default function Habitos() {
           <p className="pequeno"><b>Cansaço nas primeiras semanas</b> também é esperado enquanto o corpo se adapta.</p>
         </div>
         <div className="card alerta">
-          <h2>Sinais de alerta: pare e procure um profissional</h2>
+          <h2 className="linha" style={{ gap: 8 }}><AlertTriangle size={18} color="var(--aviso)" />Sinais de alerta: pare e procure um profissional</h2>
           <ul className="limpa pequeno">
             <li>Dor aguda ou em pontada durante o exercício</li>
             <li>Dor nas articulações (joelho, ombro, lombar) que não passa</li>

@@ -5,6 +5,7 @@ import { chk, gerarSugestao, historicoExercicio, useDados } from '../lib/dados'
 import { fmtData, seriesEfetivas, statusPrograma } from '../lib/logica'
 import { Grafico, Midia, Miniatura, Modal, Topo, enviarArquivo, useTimer, useToast } from '../ui'
 import { CardSugestao } from './Hoje'
+import { AlertTriangle, Check, ChevronRight, ImagePlus, Play, Timer } from 'lucide-react'
 import { prescricao } from './Sessao'
 
 const ESFORCO = [
@@ -28,7 +29,7 @@ function LinhaSerie({ n, tipo, valor, alvo, onSalvar }) {
   }
   return (
     <div className={`serie ${salvo ? 'ok' : ''}`}>
-      <span className="n">{tipo === 'cardio' ? '⏱' : n}</span>
+      <span className="n">{tipo === 'cardio' ? <Timer size={18} /> : n}</span>
       {tipo === 'cardio' ? (
         <span className="muted pequeno">Minutos feitos</span>
       ) : (
@@ -42,8 +43,8 @@ function LinhaSerie({ n, tipo, valor, alvo, onSalvar }) {
         value={reps}
         onChange={(e) => setReps(e.target.value)}
       />
-      <button className={`btn icone ${salvo ? 'sec' : ''}`} aria-label={`Salvar série ${n}`} onClick={salvar}>
-        ✓
+      <button className={`btn redondo ${salvo ? 'sec' : ''}`} aria-label={`Salvar série ${n}`} onClick={salvar}>
+        <Check size={18} />
       </button>
     </div>
   )
@@ -210,7 +211,7 @@ export default function Exercicio() {
         <Midia exercicio={ex} minhas={minhas} />
         <div className="linha wrap">
           <label className="btn sec peq" style={{ cursor: 'pointer' }}>
-            {enviando ? 'Enviando…' : minhas.length ? 'Trocar minha mídia' : '+ Adicionar minha foto/vídeo'}
+            <ImagePlus size={16} /> {enviando ? 'Enviando…' : minhas.length ? 'Trocar minha mídia' : 'Adicionar minha foto ou vídeo'}
             <input type="file" accept="image/*,video/*" hidden onChange={(e) => enviarMidia(e.target.files[0])} />
           </label>
           {minhas.length > 0 && <button className="btn cinza peq" onClick={removerMinha}>Voltar à demonstração padrão</button>}
@@ -230,7 +231,7 @@ export default function Exercicio() {
                   {[60, 75, 90, 105, 120].map((s) => (
                     <button key={s} className={descanso === s ? 'on' : ''} onClick={() => mudarDescanso(s)}>{s} s</button>
                   ))}
-                  <button onClick={() => timer.iniciar(descanso)}>▶ Iniciar agora</button>
+                  <button onClick={() => timer.iniciar(descanso)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Play size={14} /> Iniciar descanso</button>
                 </div>
               </>
             )}
@@ -241,7 +242,7 @@ export default function Exercicio() {
           <div className="card">
             <div className="linha entre">
               <h2>Registro</h2>
-              {regSe?.concluido && <span className="chip verde">Concluído</span>}
+              {regSe?.concluido && <span className="chip ok">Concluído</span>}
             </div>
             {tipo !== 'cardio' && (
               <div className="serie muted pequeno">
@@ -279,11 +280,11 @@ export default function Exercicio() {
                 </div>
                 <div className="opcoes">
                   <button className={feedback.dor ? 'on' : ''} onClick={() => setFeedback((f) => ({ ...f, dor: !f.dor }))}>
-                    {feedback.dor ? '⚠ Senti dor' : 'Senti dor?'}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><AlertTriangle size={14} />{feedback.dor ? 'Senti dor' : 'Senti dor?'}</span>
                   </button>
                 </div>
                 {feedback.dor && (
-                  <p className="pequeno" style={{ color: 'var(--vermelho)' }}>
+                  <p className="pequeno" style={{ color: 'var(--erro)' }}>
                     Dor aguda, em pontada, na articulação, com formigamento ou inchaço: pare o exercício e procure um profissional.
                   </p>
                 )}
@@ -292,7 +293,7 @@ export default function Exercicio() {
             {!regSe?.concluido ? (
               <button className="btn bloco" onClick={concluirExercicio} disabled={!series.length}>Concluir exercício</button>
             ) : (
-              <button className="btn sec bloco" onClick={proximo}>Próximo exercício ›</button>
+              <button className="btn bloco" onClick={proximo}>Próximo exercício <ChevronRight size={18} /></button>
             )}
           </div>
         )}
@@ -316,10 +317,10 @@ export default function Exercicio() {
             <p className="muted pequeno">Aparelho ocupado ou desconforto? Troque por uma destas opções.</p>
             <div className="lista">
               {altsDoItem.map((a) => (
-                <button key={a.id} className="item" style={{ border: 0, textAlign: 'left', cursor: 'pointer' }} onClick={() => setAltAberta(a)}>
+                <button key={a.id} className="item" style={{ background: 'var(--superficie-2)', boxShadow: 'none' }} onClick={() => setAltAberta(a)}>
                   <Miniatura exercicio={a} />
                   <div className="txt"><b>{a.nome}</b><span className="muted pequeno">{a.grupos.join(' · ')}</span></div>
-                  <span className="muted">›</span>
+                  <ChevronRight size={18} color="var(--texto-3)" />
                 </button>
               ))}
             </div>
@@ -342,7 +343,7 @@ export default function Exercicio() {
                 {h.series
                   .map((s) => (tipo === 'cardio' ? `${Math.round((s.tempo_s || 0) / 60)} min` : tipo === 'tempo' ? `${s.tempo_s}s` : `${s.carga ?? 0}kg×${s.reps}`))
                   .join('  ·  ')}
-                {h.series.some((s) => s.dor) ? ' ⚠' : ''}
+                {h.series.some((s) => s.dor) ? ' · dor' : ''}
               </span>
             </div>
           ))}
