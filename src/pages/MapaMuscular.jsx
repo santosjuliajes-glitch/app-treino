@@ -1,6 +1,6 @@
 // Mapa muscular: corpo de frente e de costas, cada região colorida pelo número de séries feitas
 const REGIAO = {
-  'Quadríceps': 'quad', 'Glúteos': 'glut', 'Glúteo médio': 'glut', 'Abdutores': 'glut', 'Posterior de coxa': 'post',
+  'Quadríceps': 'quad', 'Glúteos': 'glut', 'Glúteo médio': 'glut', 'Abdutores': 'glut', 'Adutores': 'quad', 'Posterior de coxa': 'post',
   'Panturrilhas': 'pant', 'Costas': 'costas', 'Bíceps': 'biceps', 'Antebraço': 'biceps', 'Tríceps': 'triceps',
   'Peito': 'peito', 'Ombros': 'ombros', 'Abdômen': 'abd', 'Oblíquos': 'abd', 'Core': 'abd',
 }

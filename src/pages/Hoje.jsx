@@ -17,6 +17,8 @@ const ROTULO = {
   remarcado: ['Remarcado', ''],
 }
 
+export const NOME_GRUPO = { quadriceps: 'Quadríceps', gluteos: 'Glúteos', posterior: 'Posterior de coxa', adutores: 'Adutores e abdutores', panturrilha: 'Panturrilhas', costas: 'Costas', peito: 'Peitoral', ombros: 'Ombros', biceps: 'Bíceps', triceps: 'Tríceps', abdomen: 'Abdômen' }
+
 export function minutosEstimados(treino, descansoPadrao = 90) {
   const s = treino.itens.reduce((acc, i) => acc + (i.duracao_min ? i.duracao_min * 60 : i.series * (45 + (i.descanso_s || descansoPadrao))), 0)
   return Math.max(5, Math.round(s / 60 / 5) * 5)
@@ -38,7 +40,7 @@ function Anel({ pct }) {
 // Card escuro "plano do dia", no estilo da referência
 export function CardPlano({ item, onIniciar, abrindo, d }) {
   const ex = d.exPorId[item.treino.itens[0]?.exercicio_id]
-  const grupos = [...new Set(item.treino.itens.flatMap((i) => d.exPorId[i.exercicio_id]?.grupos || []).filter((g) => g !== 'Cardio'))].slice(0, 3)
+  const grupos = item.treino.grupos.map((g) => NOME_GRUPO[g] || g)
   const [rot] = ROTULO[item.status] || ROTULO.planejada
   return (
     <div className="plano">

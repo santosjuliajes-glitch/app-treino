@@ -4,7 +4,7 @@ import { supabase } from '../supabase'
 import { chk, useDados } from '../lib/dados'
 import { DIAS, DIAS_CURTOS, deIso, diaSemana, fmtData, isoLocal } from '../lib/logica'
 import { Modal, Topo, useToast } from '../ui'
-import { ItemTreino } from './Hoje'
+import { ItemTreino, NOME_GRUPO } from './Hoje'
 import { useFalta } from './Falta'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
@@ -92,6 +92,7 @@ export default function Treinos() {
               <div>
                 <h3>Treino {t.letra}</h3>
                 <div className="muted pequeno">{t.nome} · {t.itens.length} exercícios</div>
+                <div className="muted pequeno">{t.grupos.map((g) => NOME_GRUPO[g] || g).join(' · ')}</div>
               </div>
               <Link className="btn cinza peq" to={`/ficha/${t.id}`}>Editar ficha</Link>
             </div>
