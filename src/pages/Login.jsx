@@ -56,9 +56,11 @@ export default function Login() {
           {enviando ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : modo === 'criar' ? 'Criar minha conta' : 'Enviar link'}
         </button>
         <div className="linha entre wrap">
-          <button type="button" className="btn cinza peq" onClick={() => { setModo(modo === 'criar' ? 'entrar' : 'criar'); setMsg(null) }}>
-            {modo === 'criar' ? 'Já tenho conta' : 'Criar conta'}
-          </button>
+          {modo !== 'entrar' && (
+            <button type="button" className="btn cinza peq" onClick={() => { setModo('entrar'); setMsg(null) }}>
+              Voltar para entrar
+            </button>
+          )}
           {modo === 'entrar' && (
             <button type="button" className="btn cinza peq" onClick={() => { setModo('recuperar'); setMsg(null) }}>
               Esqueci a senha

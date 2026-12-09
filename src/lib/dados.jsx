@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { gerarAgenda, isoLocal, somaDias, statusPrograma, sugerirCarga, inicioSemana } from './logica'
 
@@ -14,12 +14,19 @@ export function DadosProvider({ user, children }) {
   const [estado, setEstado] = useState({ carregando: true })
   const [erro, setErro] = useState(null)
 
-  const carregar = useCallback(async () => {
+  const emAndamento = useRef(null)
+  const carregar = useCallback(() => {
+    // uma carga por vez: chamadas repetidas reaproveitam a que já está em andamento
+    if (!emAndamento.current) emAndamento.current = carregarAgora().finally(() => (emAndamento.current = null))
+    return emAndamento.current
+  }, [])
+
+  const carregarAgora = async () => {
     try {
       chk(await supabase.rpc('criar_programa_inicial'))
       const [perfil, programa, exercicios, sessoes] = await Promise.all([
         supabase.from('perfil').select('*').maybeSingle().then(chk),
-        supabase.from('programa').select('*').eq('ativo', true).maybeSingle().then(chk),
+        supabase.from('programa').select('*').eq('ativo', true).order('created_at').limit(1).maybeSingle().then(chk),
         supabase.from('exercicios').select('*').order('nome').then(chk),
         supabase.from('sessoes').select('*').order('data').then(chk),
       ])
@@ -37,7 +44,7 @@ export function DadosProvider({ user, children }) {
       setErro(e.message)
       setEstado((s) => ({ ...s, carregando: false }))
     }
-  }, [])
+  }
 
   useEffect(() => {
     carregar()

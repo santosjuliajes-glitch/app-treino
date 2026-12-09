@@ -50,7 +50,7 @@ export default function App() {
   const [sessao, setSessao] = useState(undefined)
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSessao(s))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSessao((atual) => (atual?.user?.id === s?.user?.id && atual ? atual : s)))
     return () => data.subscription.unsubscribe()
   }, [])
   if (sessao === undefined) return <div className="vazio" style={{ paddingTop: 80 }}>Carregando…</div>
