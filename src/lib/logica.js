@@ -41,8 +41,8 @@ export const ETAPAS = [
   { id: 'avaliacao', nome: 'Avaliação', de: 85, ate: 90, orientacao: 'Reavalie medidas, fotos e cargas e planeje o próximo ciclo.' },
 ]
 
-export function statusPrograma(inicio, hoje = isoLocal(), duracao = 90) {
-  const dia = difDias(inicio, hoje) + 1
+export function statusPrograma(inicio, hoje = isoLocal(), duracao = 90, diaInicial = 1) {
+  const dia = difDias(inicio, hoje) + (diaInicial || 1)
   if (dia < 1) return { dia, semana: 0, etapa: null, antes: true, pct: 0 }
   const d = Math.min(dia, duracao)
   const etapa = ETAPAS.find((e) => d >= e.de && d <= e.ate) || ETAPAS[ETAPAS.length - 1]

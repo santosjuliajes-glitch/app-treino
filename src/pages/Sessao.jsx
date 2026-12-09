@@ -53,7 +53,7 @@ export default function Sessao() {
   if (!sessao) return <div className="vazio" style={{ paddingTop: 80 }}>Carregando…</div>
   const treino = d.treinos.find((t) => t.id === sessao.treino_id)
   if (!treino) return <div className="vazio">Treino não encontrado.</div>
-  const etapaId = statusPrograma(d.programa.inicio, sessao.data).etapa?.id
+  const etapaId = d.etapaEm(sessao.data)?.id
   const itens = treino.itens.map((i) => ({ item: i, reg: se.find((x) => x.treino_exercicio_id === i.id) }))
   const feitos = itens.filter((x) => x.reg?.concluido).length
   const volume = series.reduce((a, x) => a + (Number(x.carga) || 0) * (x.reps || 0), 0)

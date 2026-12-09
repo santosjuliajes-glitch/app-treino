@@ -23,13 +23,17 @@ export function DadosProvider({ user, children }) {
 
   const carregarAgora = async () => {
     try {
-      chk(await supabase.rpc('criar_programa_inicial'))
       const [perfil, programa, exercicios, sessoes] = await Promise.all([
         supabase.from('perfil').select('*').maybeSingle().then(chk),
         supabase.from('programa').select('*').eq('ativo', true).order('created_at').limit(1).maybeSingle().then(chk),
         supabase.from('exercicios').select('*').order('nome').then(chk),
         supabase.from('sessoes').select('*').order('data').then(chk),
       ])
+      if (!programa) {
+        setEstado({ carregando: false, semPrograma: true, perfil })
+        setErro(null)
+        return
+      }
       const treinos = chk(
         await supabase
           .from('treinos')
@@ -54,7 +58,7 @@ export function DadosProvider({ user, children }) {
     if (estado.carregando || !estado.programa) return { ...estado, erro, recarregar: carregar, user }
     const { programa, treinos, sessoes, exercicios } = estado
     const hoje = isoLocal()
-    const fim = somaDias(programa.inicio, programa.duracao_dias - 1)
+    const fim = somaDias(programa.inicio, programa.duracao_dias - (programa.dia_inicial || 1))
     const exPorId = Object.fromEntries(exercicios.map((e) => [e.id, e]))
     const exPorSlug = Object.fromEntries(exercicios.filter((e) => e.slug).map((e) => [e.slug, e]))
     const agendaDe = (de, ate) => gerarAgenda({ treinos, sessoes, de, ate, inicio: programa.inicio, fim, hoje })
@@ -64,7 +68,8 @@ export function DadosProvider({ user, children }) {
       user,
       hoje,
       fim,
-      status: statusPrograma(programa.inicio, hoje, programa.duracao_dias),
+      status: statusPrograma(programa.inicio, hoje, programa.duracao_dias, programa.dia_inicial),
+      etapaEm: (data) => statusPrograma(programa.inicio, data, programa.duracao_dias, programa.dia_inicial).etapa,
       exPorId,
       exPorSlug,
       agendaDe,

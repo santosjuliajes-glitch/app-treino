@@ -92,7 +92,7 @@ export default function Exercicio() {
     window.scrollTo(0, 0)
   }, [exId, sessaoId, itemId])
 
-  const etapaId = statusPrograma(d.programa.inicio, sessao?.data || d.hoje).etapa?.id
+  const etapaId = d.etapaEm(sessao?.data || d.hoje)?.id
   const anteriores = hist.filter((h) => h.sessao_id !== sessaoId)
   const ultima = anteriores[0]
   const ultimaCarga = ultima ? Math.max(0, ...ultima.series.map((s) => Number(s.carga) || 0)) : null
@@ -212,6 +212,15 @@ export default function Exercicio() {
     <>
       <Topo voltar titulo={ex.nome} sub={ex.grupos.join(' · ')} />
       <div className="conteudo">
+        {(() => {
+          const lim = d.perfil?.limitacoes || []
+          const g = ex.grupos
+          const regioes = { Joelho: g.includes('Quadríceps') || ['agachamento-sumo', 'afundo-halteres', 'afundo-estatico'].includes(ex.slug), Lombar: ['agachamento', 'agachamento-smith', 'stiff-halteres', 'stiff-barra', 'remada-cavalinho', 'pull-through'].includes(ex.slug), Ombro: g.includes('Ombros') || g.includes('Peito'), Punho: g.includes('Bíceps') || g.includes('Tríceps') }
+          const marcadas = lim.filter((x) => regioes[x])
+          return marcadas.length ? (
+            <div className="card alerta pequeno">Você marcou desconforto em: {marcadas.join(', ').toLowerCase()}. Faça com carga leve e amplitude confortável; se incomodar, troque por uma das alternativas abaixo.</div>
+          ) : null
+        })()}
         <Midia exercicio={ex} minhas={minhas} />
         <div className="linha wrap">
           <label className="btn sec peq" style={{ cursor: 'pointer' }}>

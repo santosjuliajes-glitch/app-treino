@@ -15,11 +15,13 @@ import Resultados from './pages/Resultados'
 import Perfil from './pages/Perfil'
 import Iniciar from './pages/Iniciar'
 import Previa from './pages/Previa'
+import Questionario from './pages/Questionario'
 
 function Conteudo() {
   const d = useDados()
   const [iniciar, setIniciar] = useState(false)
   if (d.carregando) return <div className="vazio" style={{ paddingTop: 80 }}>Carregando seu programa…</div>
+  if (d.semPrograma) return <Questionario />
   if (d.erro && !d.programa)
     return (
       <div className="conteudo" style={{ paddingTop: 60 }}>

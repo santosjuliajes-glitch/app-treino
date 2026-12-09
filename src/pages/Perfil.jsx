@@ -11,7 +11,7 @@ export default function Perfil() {
   const [f, setF] = useState({
     nome: p.nome || '', idade: p.idade ?? '', altura_cm: p.altura_cm ?? '', peso_inicial: p.peso_inicial ?? '',
     nivel: p.nivel || 'iniciante', dias_semana: p.dias_semana ?? 4, objetivos: (p.objetivos || []).join('\n'),
-    proteina_meta: p.proteina_meta ?? 115, agua_meta_ml: p.agua_meta_ml ?? 2500, descanso_padrao: p.descanso_padrao ?? 90,
+    proteina_meta: p.proteina_meta ?? 115, limitacoes: p.limitacoes || [], agua_meta_ml: p.agua_meta_ml ?? 2500, descanso_padrao: p.descanso_padrao ?? 90,
   })
   const [inicio, setInicio] = useState(d.programa.inicio)
   const [senha, setSenha] = useState('')
@@ -28,7 +28,7 @@ export default function Perfil() {
         .update({
           nome: f.nome || null, idade: n(f.idade), altura_cm: n(f.altura_cm), peso_inicial: n(f.peso_inicial), nivel: f.nivel,
           dias_semana: n(f.dias_semana), objetivos: f.objetivos.split('\n').map((x) => x.trim()).filter(Boolean),
-          proteina_meta: n(f.proteina_meta), agua_meta_ml: n(f.agua_meta_ml), descanso_padrao: Math.min(120, Math.max(60, n(f.descanso_padrao) || 90)),
+          proteina_meta: n(f.proteina_meta), limitacoes: f.limitacoes, agua_meta_ml: n(f.agua_meta_ml), descanso_padrao: Math.min(120, Math.max(60, n(f.descanso_padrao) || 90)),
         })
         .eq('user_id', d.user.id),
     )
@@ -65,6 +65,14 @@ export default function Perfil() {
               </select>
             </div>
             <div className="campo"><label>Dias por semana</label><input type="number" inputMode="numeric" min="1" max="7" value={f.dias_semana} onChange={set('dias_semana')} /></div>
+          </div>
+          <div className="campo">
+            <label>Dores ou limitações</label>
+            <div className="opcoes">
+              {['Joelho', 'Lombar', 'Ombro', 'Punho'].map((x) => (
+                <button type="button" key={x} className={f.limitacoes.includes(x) ? 'on' : ''} onClick={() => setF({ ...f, limitacoes: f.limitacoes.includes(x) ? f.limitacoes.filter((y) => y !== x) : [...f.limitacoes, x] })}>{x}</button>
+              ))}
+            </div>
           </div>
           <div className="campo"><label>Objetivos (um por linha)</label><textarea rows={4} value={f.objetivos} onChange={set('objetivos')} /></div>
         </div>

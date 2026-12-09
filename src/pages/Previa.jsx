@@ -26,7 +26,7 @@ export default function Previa() {
     .find((i) => i.data === data && i.treino.id === treino.id && i.status !== 'remarcado')
   const sessao = item?.sessao || d.sessoes.find((s) => s.treino_id === treino.id && s.data === data)
   const st = sessao?.status
-  const etapaId = statusPrograma(d.programa.inicio, data).etapa?.id
+  const etapaId = d.etapaEm(data)?.id
   const aviso = data === d.hoje && !st ? avisoRecuperacao(d, treino) : null
 
   const play = async () => {
