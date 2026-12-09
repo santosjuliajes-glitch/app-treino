@@ -59,7 +59,7 @@ export default function Treinos() {
         <div className="card">
           <div className="linha entre">
             <button className="voltar" aria-label="Mês anterior" onClick={() => mudaMes(-1)}>‹</button>
-            <h2 style={{ textTransform: 'capitalize' }}>{deIso(primeiro).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</h2>
+            <h2 >{(() => { const t = deIso(primeiro).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1) })()}</h2>
             <button className="voltar" aria-label="Próximo mês" onClick={() => mudaMes(1)}>›</button>
           </div>
           <div className="cal">

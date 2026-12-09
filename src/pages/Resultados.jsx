@@ -23,7 +23,7 @@ function periodo(tipo, ref) {
   const x = deIso(ref)
   const de = isoLocal(new Date(x.getFullYear(), x.getMonth(), 1))
   const ate = isoLocal(new Date(x.getFullYear(), x.getMonth() + 1, 0))
-  return { de, ate, titulo: x.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) }
+  return { de, ate, titulo: (t => t[0].toUpperCase() + t.slice(1))(x.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })) }
 }
 
 export default function Resultados() {
@@ -127,7 +127,7 @@ export default function Resultados() {
         <div className="card">
           <div className="linha entre">
             <button className="voltar" aria-label="Período anterior" onClick={() => andar(-1)}>‹</button>
-            <h2 style={{ textTransform: 'capitalize', textAlign: 'center' }}>{p.titulo}</h2>
+            <h2 style={{ textAlign: 'center' }}>{p.titulo}</h2>
             <button className="voltar" aria-label="Próximo período" onClick={() => andar(1)}>›</button>
           </div>
           <div className="grade3">
