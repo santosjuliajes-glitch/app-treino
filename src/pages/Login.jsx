@@ -28,7 +28,7 @@ export default function Login() {
         if (error) throw error
         window.history.replaceState(null, '', '/')
         if (!data.session) {
-          setMsg({ ok: true, t: 'Conta criada! Abra o e-mail de confirmação e toque no link. Depois volte aqui e entre com seu e-mail e senha.' })
+          setMsg({ ok: true, t: 'Conta criada! Abra o e-mail de confirmação e toque no link (se abrir uma página com erro, pode ignorar: a conta fica confirmada). Depois volte aqui e entre com seu e-mail e senha.' })
           setModo('entrar')
         }
       } else {
@@ -37,7 +37,19 @@ export default function Login() {
         setMsg({ ok: true, t: 'Enviamos um link para redefinir a senha.' })
       }
     } catch (err) {
-      const t = err.message.includes('Invalid login') ? 'E-mail ou senha incorretos.' : err.message.includes('not confirmed') ? 'Confirme seu e-mail pelo link que enviamos antes de entrar.' : err.message
+      const m = err.message || ''
+      const t = m.includes('Invalid login')
+        ? 'E-mail ou senha incorretos.'
+        : m.includes('not confirmed')
+          ? 'Falta confirmar o e-mail: abra a mensagem que enviamos (veja também o spam) e toque no link. Depois volte aqui e entre.'
+          : m.includes('only request this after') || m.includes('rate limit')
+            ? 'Esse cadastro já foi enviado há instantes. Abra o e-mail de confirmação (veja também o spam), toque no link e depois entre aqui com seu e-mail e senha.'
+            : m.includes('already registered')
+              ? 'Esse e-mail já tem conta. Toque em "Voltar para entrar" e entre com sua senha.'
+              : m.includes('Password should')
+                ? 'A senha precisa ter pelo menos 6 caracteres.'
+                : m
+      if (modo === 'convite' && (m.includes('only request this after') || m.includes('already registered'))) setModo('entrar')
       setMsg({ ok: false, t })
     } finally {
       setEnviando(false)
