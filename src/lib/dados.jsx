@@ -84,10 +84,12 @@ export async function abrirSessao({ treino, data, sessaoExistente }) {
     const ja = chk(
       await supabase.from('sessoes').select('*').eq('treino_id', treino.id).eq('data', data).is('remarcada_de', null).maybeSingle(),
     )
-    sessao = ja || chk(await supabase.from('sessoes').insert({ treino_id: treino.id, data, status: 'em_andamento' }).select().single())
+    sessao = ja || chk(await supabase.from('sessoes').insert({ treino_id: treino.id, data, status: 'em_andamento', iniciado_em: new Date().toISOString() }).select().single())
   }
-  if (sessao.status === 'planejada' || sessao.status === 'falta') {
-    sessao = chk(await supabase.from('sessoes').update({ status: 'em_andamento' }).eq('id', sessao.id).select().single())
+  if (sessao.status === 'planejada' || sessao.status === 'falta' || !sessao.iniciado_em) {
+    const patch = { status: sessao.status === 'concluida' ? 'concluida' : 'em_andamento' }
+    if (!sessao.iniciado_em) patch.iniciado_em = new Date().toISOString()
+    sessao = chk(await supabase.from('sessoes').update(patch).eq('id', sessao.id).select().single())
   }
   const existentes = chk(await supabase.from('sessao_exercicios').select('treino_exercicio_id').eq('sessao_id', sessao.id))
   const faltam = treino.itens.filter((i) => !existentes.some((e) => e.treino_exercicio_id === i.id))
@@ -191,4 +193,27 @@ export async function urlAssinada(bucket, path) {
   if (error) return null
   cacheUrls[k] = { url: data.signedUrl, exp: Date.now() + 3500 * 1000 }
   return data.signedUrl
+}
+
+// ---------- cronômetro da sessão (play / pause / stop) ----------
+export function segundosDeTreino(s, agora = Date.now()) {
+  if (!s?.iniciado_em) return 0
+  const fim = s.status === 'concluida' && s.concluida_em ? new Date(s.concluida_em).getTime() : s.pausado_em ? new Date(s.pausado_em).getTime() : agora
+  return Math.max(0, Math.floor((fim - new Date(s.iniciado_em).getTime()) / 1000) - (s.pausa_s || 0))
+}
+
+export async function pausarSessao(s) {
+  if (s.pausado_em) return s
+  return chk(await supabase.from('sessoes').update({ pausado_em: new Date().toISOString() }).eq('id', s.id).select().single())
+}
+
+export async function retomarSessao(s) {
+  if (!s.pausado_em) return s
+  const extra = Math.max(0, Math.floor((Date.now() - new Date(s.pausado_em).getTime()) / 1000))
+  return chk(await supabase.from('sessoes').update({ pausado_em: null, pausa_s: (s.pausa_s || 0) + extra }).eq('id', s.id).select().single())
+}
+
+export async function encerrarSessao(s) {
+  const r = s.pausado_em ? await retomarSessao(s) : s
+  return chk(await supabase.from('sessoes').update({ status: 'concluida', concluida_em: new Date().toISOString() }).eq('id', r.id).select().single())
 }

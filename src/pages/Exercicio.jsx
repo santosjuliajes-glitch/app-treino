@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabase'
-import { chk, gerarSugestao, historicoExercicio, useDados } from '../lib/dados'
+import { chk, gerarSugestao, historicoExercicio, retomarSessao, useDados } from '../lib/dados'
 import { fmtData, seriesEfetivas, statusPrograma } from '../lib/logica'
 import { Grafico, Midia, Miniatura, Modal, Topo, enviarArquivo, useTimer, useToast } from '../ui'
 import { CardSugestao } from './Hoje'
@@ -129,6 +129,10 @@ export default function Exercicio() {
     try {
       chk(await supabase.from('series_registradas').upsert(row, { onConflict: 'sessao_id,exercicio_id,serie' }))
       if (sessao?.status === 'planejada') chk(await supabase.from('sessoes').update({ status: 'em_andamento' }).eq('id', sessaoId))
+      if (sessao?.pausado_em) {
+        await retomarSessao(sessao)
+        toast('Treino retomado')
+      }
       await carregar()
       if (tipo !== 'cardio' && n < nSeries) timer.iniciar(descanso)
     } catch (e) {

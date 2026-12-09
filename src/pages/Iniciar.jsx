@@ -13,7 +13,7 @@ export async function treinarHoje({ d, treino }) {
   if (deHoje) return abrirSessao({ treino, data: hoje, sessaoExistente: deHoje.sessao })
   const slot = agenda.find((i) => i.data > hoje && i.treino.id === treino.id && i.status === 'planejada' && !i.remarcadaDe)
   if (!slot) return abrirSessao({ treino, data: hoje })
-  const s = chk(await supabase.from('sessoes').insert({ treino_id: treino.id, data: hoje, status: 'em_andamento', remarcada_de: slot.data }).select().single())
+  const s = chk(await supabase.from('sessoes').insert({ treino_id: treino.id, data: hoje, status: 'em_andamento', remarcada_de: slot.data, iniciado_em: new Date().toISOString() }).select().single())
   return abrirSessao({ treino, data: hoje, sessaoExistente: s })
 }
 
