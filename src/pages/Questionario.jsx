@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Sparkles, X } from 'lucide-react'
 import { supabase } from '../supabase'
 import { useDados } from '../lib/dados'
-import { DIAS_CURTOS } from '../lib/logica'
+import { DIAS, DIAS_CURTOS } from '../lib/logica'
+import { avisos48h, gruposPadrao, montarSemana, NOME } from '../lib/montar'
+import { SeletorGrupos } from './FocoTreino'
 
 const PADRAO_DIAS = { 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6] }
 const EXPERIENCIA = [
@@ -10,11 +12,6 @@ const EXPERIENCIA = [
   ['3a12', 'De 3 a 12 meses', 'Pula a adaptação e começa no condicionamento.'],
   ['1a3', 'De 1 a 3 anos', 'Começa direto na hipertrofia, com 4 séries nos principais.'],
   ['mais3', 'Mais de 3 anos', 'Começa na hipertrofia, com progressão de carga.'],
-]
-const FOCO = [
-  ['pernas', 'Pernas e glúteos'],
-  ['equilibrado', 'Equilibrado'],
-  ['superiores', 'Superiores'],
 ]
 const DORES = ['Joelho', 'Lombar', 'Ombro', 'Punho']
 const CARGAS = [
@@ -45,10 +42,19 @@ export default function Questionario() {
     nome: '', idade: '', altura_cm: '', peso: '', experiencia: '', dias: PADRAO_DIAS[4], foco: 'equilibrado', tempo: 60, limitacoes: [], cargas: {},
   })
   const [codigo, setCodigo] = useState(d.user?.user_metadata?.convite || '')
+  const [foco, setFoco] = useState({}) // {dia: [grupos]}
+  const [removidos, setRemovidos] = useState({}) // {dia: Set(slugs)}
+  const nivel = r.experiencia === '1a3' ? 'intermediario' : r.experiencia === 'mais3' ? 'avancado' : 'iniciante'
+  const padrao = gruposPadrao(r.dias.length)
+  const gruposDoDia = (dia, i) => foco[dia] || padrao[i]
+  const plano = montarSemana(r.dias.map((dia, i) => ({ dia, grupos: gruposDoDia(dia, i) })), { nivel, tempo: r.tempo, cargas: r.cargas })
+    .map((t) => ({ ...t, itens: t.itens.filter((it) => !removidos[t.dia]?.has(it.slug)) }))
+  const avisos = avisos48h(plano)
+  const remover = (dia, slug) => setRemovidos((x) => ({ ...x, [dia]: new Set([...(x[dia] || []), slug]) }))
   const [erro, setErro] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const set = (k, v) => setR((x) => ({ ...x, [k]: v }))
-  const total = 7
+  const total = 8
 
   const alternaDia = (dia) => set('dias', r.dias.includes(dia) ? r.dias.filter((x) => x !== dia) : [...r.dias, dia].sort((a, b) => ((a || 7) - (b || 7))))
   const alternaDor = (x) => set('limitacoes', r.limitacoes.includes(x) ? r.limitacoes.filter((y) => y !== x) : [...r.limitacoes, x])
@@ -56,7 +62,8 @@ export default function Questionario() {
   const criar = async () => {
     setEnviando(true)
     setErro(null)
-    const { error } = await supabase.rpc('criar_programa', { p: { ...r, convite: codigo } })
+    const treinos = plano.map((t) => ({ dia: t.dia, grupos: t.grupos, nome: t.nome, itens: t.itens }))
+    const { error } = await supabase.rpc('criar_programa', { p: { ...r, convite: codigo, treinos } })
     if (error) {
       setErro(error.message.includes('convite') ? 'Código de convite inválido ou já usado. Confira o código e tente de novo.' : error.message)
       setEnviando(false)
@@ -69,7 +76,7 @@ export default function Questionario() {
     <>
       <span className="icone-circ laranja" style={{ width: 52, height: 52 }}><Sparkles size={24} /></span>
       <h1>Vamos montar o seu programa</h1>
-      <p className="muted">São 6 perguntas rápidas. Todas são opcionais: se pular, o app usa um padrão e você ajusta depois no perfil e nas fichas.</p>
+      <p className="muted">São 6 perguntas rápidas e uma revisão no final. Todas são opcionais: se pular, o app usa um padrão e você ajusta depois no perfil e nas fichas.</p>
     </>,
     <>
       <h2>Sobre você</h2>
@@ -112,11 +119,17 @@ export default function Questionario() {
       </div>
     </>,
     <>
-      <h2>Onde quer dar mais ênfase?</h2>
-      <p className="muted pequeno">Define por qual treino a semana começa e qual ganha o dia extra quando houver 5 ou 6 dias.</p>
-      <div className="lista">
-        {FOCO.map(([v, t]) => <Opcao key={v} on={r.foco === v} onClick={() => set('foco', v)} titulo={t} />)}
-      </div>
+      <h2>O que você quer treinar em cada dia?</h2>
+      <p className="muted pequeno">Marque os grupos musculares de cada treino. Os atalhos selecionam pernas ou superiores inteiros.</p>
+      {r.dias.map((dia, i) => (
+        <div key={dia} className="card cinza" style={{ gap: 8 }}>
+          <b>{DIAS[dia]}</b>
+          <SeletorGrupos valor={gruposDoDia(dia, i)} onChange={(g) => setFoco({ ...foco, [dia]: g })} />
+        </div>
+      ))}
+      {avisos.map((a, k) => (
+        <div key={k} className="card alerta pequeno linha"><AlertTriangle size={16} color="var(--aviso)" /> {DIAS[a.a]} e {DIAS[a.b].toLowerCase()} trabalham {a.grupos.map((g) => NOME[g].toLowerCase()).join(', ')} em dias seguidos (menos de 48 h de descanso).</div>
+      ))}
     </>,
     <>
       <h2>Sente dor ou tem alguma limitação?</h2>
@@ -139,6 +152,25 @@ export default function Questionario() {
           </div>
         ))}
       </div>
+    </>,
+    <>
+      <h2>Revise seus treinos</h2>
+      <p className="muted pequeno">Toque no X para tirar o que você não quer fazer. Dá para mudar tudo depois em Treinos.</p>
+      {plano.map((t) => (
+        <div key={t.dia} className="card cinza" style={{ gap: 6 }}>
+          <div className="linha entre"><b>{DIAS[t.dia]}</b><span className="muted pequeno">{t.nome}</span></div>
+          {t.itens.map((it) => {
+            const ex = d.exPorSlug?.[it.slug]
+            return (
+              <div key={it.slug} className="linha entre pequeno" style={{ minHeight: 44 }}>
+                <span>{ex?.nome || it.slug} <span className="muted">· {it.duracao_min ? `${it.duracao_min} min` : `${it.series}×${it.reps ?? it.tempo_s + ' s'}`}</span></span>
+                <button className="btn cinza redondo" style={{ width: 36, height: 36, minHeight: 36 }} aria-label={`Tirar ${ex?.nome || it.slug}`} onClick={() => remover(t.dia, it.slug)}><X size={16} /></button>
+              </div>
+            )
+          })}
+          {!t.itens.length && <p className="muted pequeno">Nenhum exercício. Volte e escolha os grupos deste dia.</p>}
+        </div>
+      ))}
       {!d.user?.user_metadata?.convite && (
         <div className="campo"><label htmlFor="q-cod">Código de convite</label><input id="q-cod" value={codigo} onChange={(e) => setCodigo(e.target.value.toUpperCase())} /></div>
       )}

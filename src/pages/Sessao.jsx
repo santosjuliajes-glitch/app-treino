@@ -56,6 +56,7 @@ export default function Sessao() {
   const etapaId = d.etapaEm(sessao.data)?.id
   const itens = treino.itens.map((i) => ({ item: i, reg: se.find((x) => x.treino_exercicio_id === i.id) }))
   const feitos = itens.filter((x) => x.reg?.concluido).length
+  const pulados = itens.filter((x) => x.reg?.pulado).length
   const volume = series.reduce((a, x) => a + (Number(x.carga) || 0) * (x.reps || 0), 0)
   const atual = itens.find((x) => !x.reg?.concluido)
   const concluida = sessao.status === 'concluida'
@@ -171,9 +172,10 @@ export default function Sessao() {
                     {prescricao(x.item, etapaId)}
                     {x.item.carga_alvo ? ` · ${x.item.carga_alvo} kg` : ''}
                     {trocado ? ' · trocado hoje' : ''}
+                    {x.reg?.pulado ? ' · pulado hoje' : ''}
                   </span>
                 </div>
-                {x.reg?.concluido ? <span className="check on"><Check size={16} /></span> : <ChevronRight size={18} color="var(--texto-3)" />}
+                {x.reg?.pulado ? <span className="chip">Pulado</span> : x.reg?.concluido ? <span className="check on"><Check size={16} /></span> : <ChevronRight size={18} color="var(--texto-3)" />}
               </Link>
             )
           })}
@@ -183,7 +185,7 @@ export default function Sessao() {
           <div className="card">
             <h2>Resumo</h2>
             <div className="grade3">
-              <div><div className="num">{feitos}</div><div className="muted pequeno">exercícios</div></div>
+              <div><div className="num">{feitos - pulados}</div><div className="muted pequeno">exercícios{pulados ? ` (${pulados} pulado${pulados > 1 ? 's' : ''})` : ''}</div></div>
               <div><div className="num">{series.length}</div><div className="muted pequeno">séries</div></div>
               <div><div className="num">{Math.round(volume).toLocaleString('pt-BR')}</div><div className="muted pequeno">kg levantados</div></div>
             </div>

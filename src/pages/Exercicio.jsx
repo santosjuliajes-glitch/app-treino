@@ -304,7 +304,17 @@ export default function Exercicio() {
               </>
             )}
             {!regSe?.concluido ? (
-              <button className="btn bloco" onClick={concluirExercicio} disabled={!series.length}>Concluir exercício</button>
+              <>
+                <button className="btn bloco" onClick={concluirExercicio} disabled={!series.length}>Concluir exercício</button>
+                <button className="btn contorno bloco" onClick={async () => {
+                  try {
+                    chk(await supabase.from('sessao_exercicios').update({ concluido: true, pulado: true }).eq('sessao_id', sessaoId).eq('treino_exercicio_id', itemId))
+                    timer.parar()
+                    toast('Exercício pulado hoje')
+                    proximo()
+                  } catch (e) { toast(e.message) }
+                }}>Pular hoje</button>
+              </>
             ) : (
               <button className="btn bloco" onClick={proximo}>Próximo exercício <ChevronRight size={18} /></button>
             )}

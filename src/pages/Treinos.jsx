@@ -6,7 +6,8 @@ import { DIAS, DIAS_CURTOS, deIso, diaSemana, fmtData, isoLocal } from '../lib/l
 import { Modal, Topo, useToast } from '../ui'
 import { ItemTreino, NOME_GRUPO } from './Hoje'
 import { useFalta } from './Falta'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Target } from 'lucide-react'
+import MudarFoco from './FocoTreino'
 
 const PERNAS = ['quadriceps', 'gluteos', 'posterior']
 
@@ -32,6 +33,7 @@ export default function Treinos() {
   const falta = useFalta()
   const [mes, setMes] = useState(() => d.hoje.slice(0, 7))
   const [diaAberto, setDiaAberto] = useState(null)
+  const [foco, setFoco] = useState(null)
 
   const primeiro = mes + '-01'
   const ultimo = isoLocal(new Date(deIso(primeiro).getFullYear(), deIso(primeiro).getMonth() + 1, 0))
@@ -94,7 +96,10 @@ export default function Treinos() {
                 <div className="muted pequeno">{t.nome} · {t.itens.length} exercícios</div>
                 <div className="muted pequeno">{t.grupos.map((g) => NOME_GRUPO[g] || g).join(' · ')}</div>
               </div>
-              <Link className="btn cinza peq" to={`/ficha/${t.id}`}>Editar ficha</Link>
+              <div className="linha" style={{ gap: 6 }}>
+                <button className="btn sec peq" onClick={() => setFoco(t)}><Target size={15} /> Mudar foco</button>
+                <Link className="btn cinza peq" to={`/ficha/${t.id}`}>Editar</Link>
+              </div>
             </div>
             <div className="campo">
               <label htmlFor={'dia' + t.id}>Dia da semana</label>
@@ -114,6 +119,7 @@ export default function Treinos() {
         </Modal>
       )}
       {falta.elemento}
+      {foco && <MudarFoco treino={foco} onFechar={() => setFoco(null)} />}
     </>
   )
 }

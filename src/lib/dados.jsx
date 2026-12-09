@@ -30,7 +30,7 @@ export function DadosProvider({ user, children }) {
         supabase.from('sessoes').select('*').order('data').then(chk),
       ])
       if (!programa) {
-        setEstado({ carregando: false, semPrograma: true, perfil })
+        setEstado({ carregando: false, semPrograma: true, perfil, exercicios, exPorSlug: Object.fromEntries(exercicios.filter((e) => e.slug).map((e) => [e.slug, e])) })
         setErro(null)
         return
       }

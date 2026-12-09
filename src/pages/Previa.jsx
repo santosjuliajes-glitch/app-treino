@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, ChevronRight, Clock, Layers, Play, RotateCcw } from 'lucide-react'
-import { abrirSessao, useDados } from '../lib/dados'
+import { AlertTriangle, ChevronRight, Clock, Layers, Play, RotateCcw, Target, X } from 'lucide-react'
+import { abrirSessao, chk, useDados } from '../lib/dados'
+import { supabase } from '../supabase'
+import { Modal } from '../ui'
+import MudarFoco from './FocoTreino'
 import { DIAS, diaSemana, fmtData, somaDias, statusPrograma } from '../lib/logica'
 import { Miniatura, Topo, useToast } from '../ui'
 import { NOME_GRUPO, minutosEstimados } from './Hoje'
@@ -16,6 +19,8 @@ export default function Previa() {
   const nav = useNavigate()
   const toast = useToast()
   const [abrindo, setAbrindo] = useState(false)
+  const [tirar, setTirar] = useState(null)
+  const [foco, setFoco] = useState(false)
   const data = qs.get('data') || d.hoje
   const treino = d.treinos.find((t) => t.id === treinoId)
   if (!treino) return <div className="vazio">Treino não encontrado.</div>
@@ -62,24 +67,43 @@ export default function Previa() {
           <div className="card alerta pequeno linha"><AlertTriangle size={16} color="var(--aviso)" /> {aviso}</div>
         )}
 
-        <div className="secao"><h2>Exercícios</h2><span className="muted pequeno">toque para ver como fazer</span></div>
+        <div className="secao"><h2>Exercícios</h2><button onClick={() => setFoco(true)} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><Target size={14} /> Mudar foco</button></div>
         <div className="lista">
           {treino.itens.map((i, k) => {
             const ex = d.exPorId[i.exercicio_id]
             return (
-              <Link key={i.id} to={`/exercicio/${ex.id}?item=${i.id}`} className="item">
-                <Miniatura exercicio={ex} />
-                <div className="txt">
-                  <b>{k + 1}. {ex.nome}</b>
-                  <span className="muted pequeno">{prescricao(i, etapaId)}{i.carga_alvo ? ` · ${i.carga_alvo} kg` : ''}</span>
-                </div>
-                <ChevronRight size={18} color="var(--texto-3)" />
-              </Link>
+              <div key={i.id} className="linha" style={{ gap: 8 }}>
+                <Link to={`/exercicio/${ex.id}?item=${i.id}`} className="item" style={{ flex: 1 }}>
+                  <Miniatura exercicio={ex} />
+                  <div className="txt">
+                    <b>{k + 1}. {ex.nome}</b>
+                    <span className="muted pequeno">{prescricao(i, etapaId)}{i.carga_alvo ? ` · ${i.carga_alvo} kg` : ''}</span>
+                  </div>
+                  <ChevronRight size={18} color="var(--texto-3)" />
+                </Link>
+                <button className="btn cinza redondo" aria-label={`Tirar ${ex.nome} do treino`} onClick={() => setTirar({ item: i, ex })}><X size={18} /></button>
+              </div>
             )
           })}
         </div>
       </div>
 
+      {tirar && (
+        <Modal titulo="Tirar exercício?" onFechar={() => setTirar(null)}>
+          <p>Tirar <b>{tirar.ex.nome}</b> do treino {treino.letra}? Ele sai da ficha a partir de agora; o histórico de cargas continua salvo.</p>
+          <button className="btn bloco" onClick={async () => {
+            try {
+              chk(await supabase.from('treino_exercicios').delete().eq('id', tirar.item.id))
+              await d.recarregar()
+              toast('Exercício removido do treino')
+            } catch (e) { toast(e.message) }
+            setTirar(null)
+          }}>Tirar do treino</button>
+          <button className="btn cinza bloco" onClick={() => setTirar(null)}>Manter</button>
+          <p className="muted pequeno">Quer só pular hoje? Inicie o treino e use "Pular hoje" na tela do exercício.</p>
+        </Modal>
+      )}
+      {foco && <MudarFoco treino={treino} onFechar={() => setFoco(false)} />}
       <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(78px + env(safe-area-inset-bottom))', display: 'flex', justifyContent: 'center', zIndex: 9, pointerEvents: 'none' }}>
         <button className="btn" style={{ width: 'min(528px, calc(100% - 32px))', minHeight: 56, fontSize: '1.02rem', pointerEvents: 'auto', boxShadow: '0 10px 26px rgba(232,116,59,.35)' }} onClick={play} disabled={abrindo}>
           <Icone size={20} fill={Icone === Play ? 'currentColor' : 'none'} /> {abrindo ? 'Iniciando…' : rotulo}
